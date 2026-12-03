@@ -165,7 +165,7 @@ TalkCraft berdiri di atas [llama.cpp](https://github.com/ggml-org/llama.cpp), [A
 
 ## Lisensi
 
-Hak cipta © 2026 AdyXSetya. TalkCraft adalah perangkat lunak bebas di bawah **GNU General Public License v3.0 atau lebih baru**; lihat [LICENSE](LICENSE).
+Hak cipta © 2026 AdyXSetya(Xyraori). TalkCraft adalah perangkat lunak bebas di bawah **GNU General Public License v3.0 atau lebih baru**; lihat [LICENSE](LICENSE).
 
 Pilihan ini mengikuti salah satu dependensi: runtime Piper (`piper-tts`) yang dipasang dan dipakai TalkCraft berlisensi GPL-3.0-or-later, begitu juga fonemizer espeak-ng yang tertanam di dalamnya. Model dan suara yang kamu muat *tidak* tercakup lisensi ini.
 
