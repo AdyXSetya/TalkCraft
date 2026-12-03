@@ -1,0 +1,39 @@
+{
+  "ui_port": 8081,
+  "browser": "app",
+  "llm": {
+    "port": 8080,
+    "models_dir": "models/llm",
+    "default_model": "",
+    "ctx": 16384,
+    "ngl_override": 0,
+    "cpu_only": false,
+    "threads": 0,
+    "parallel": 1,
+    "kv_quant": "",
+    "think_budget": -1,
+    "no_think": false,
+    "lora": "",
+    "extra_args": []
+  },
+  "voice": {
+    "enabled": true,
+    "piper_model": "models/tts/id_ID-news_tts-medium.onnx",
+    "voices_dir": "models/voices",
+    "default_voice": "",
+    "pitch": 0,
+    "tts_rate": 0,
+    "index_rate": 0.5,
+    "protect": 0.33,
+    "f0_method": "rmvpe",
+    "cpu": false,
+    "engine": "auto",
+    "rvc_dir": "models/rvc",
+    "provider": "auto",
+    "threads": 0,
+    "bucket": 50,
+    "warmup": true,
+    "warmup_max_sec": 8,
+    "tts_dir": "models/tts"
+  }
+}

@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalkCraft</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg:#f5f6fa; --panel:#ffffff; --panel2:#f0f2f8; --fg:#161a28; --mut:#677089; --line:#e2e5ee;
+    --acc:#5b5bf0; --acc2:#8b5cf6; --accsoft:rgba(91,91,240,.12); --me:#ecebff; --ok:#14a05c; --bad:#d63a3a; --warn:#d98a1a;
+    --shadow:0 1px 2px rgba(20,24,40,.05), 0 10px 30px rgba(20,24,40,.07); --r:14px;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#0f1117; --panel:#171a23; --panel2:#1e222d; --fg:#e9ebf3; --mut:#9097ad; --line:#2a2f3d;
+    --acc:#7b7bff; --acc2:#a283ff; --accsoft:rgba(123,123,255,.16); --me:#25284a; --ok:#3ccf85; --bad:#f06c6c; --warn:#f0b04a;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0f1117; --panel:#171a23; --panel2:#1e222d; --fg:#e9ebf3; --mut:#9097ad; --line:#2a2f3d;
+      --acc:#7b7bff; --acc2:#a283ff; --accsoft:rgba(123,123,255,.16); --me:#25284a; --ok:#3ccf85; --bad:#f06c6c; --warn:#f0b04a;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
+  .ic { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .scrim { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:15; }
+  .app { display:grid; grid-template-columns:352px 1fr; height:100vh; }
+
+  /* ---------- sidebar ---------- */
+  aside { background:var(--panel); border-inline-end:1px solid var(--line); overflow-y:auto; padding:18px 16px 28px; display:flex; flex-direction:column; gap:14px; }
+  .brand { display:flex; align-items:center; gap:12px; padding:2px 4px 6px; }
+  .logo { width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,var(--acc),var(--acc2)); display:grid; place-items:center; color:#fff; box-shadow:0 6px 16px rgba(91,91,240,.35); }
+  .logo .ic { width:20px; height:20px; }
+  .brand b { font-size:17px; letter-spacing:.2px; display:block; line-height:1.2; }
+  .brand span { font-size:12px; color:var(--mut); }
+  .card { background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); padding:14px; }
+  .card h2 { margin:0 0 12px; font-size:12px; font-weight:700; letter-spacing:.7px; text-transform:uppercase; color:var(--mut); display:flex; align-items:center; gap:8px; }
+  .card h2 .grow { flex:1; }
+  .badge { font-size:11px; font-weight:600; letter-spacing:0; text-transform:none; padding:2px 9px; border-radius:20px; background:var(--panel); border:1px solid var(--line); color:var(--mut); }
+  .badge.on { color:var(--ok); border-color:var(--ok); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row + .row, .row + .hint, .hint + .row, .field + .row, .row + .field { margin-top:10px; }
+  .grow { flex:1; min-width:0; }
+  .field { display:block; }
+  .field > span, label.lbl { display:block; font-size:12.5px; color:var(--mut); margin-bottom:5px; }
+  .field > span b { color:var(--fg); font-variant-numeric:tabular-nums; }
+  .hint { font-size:12px; color:var(--mut); margin-top:8px; line-height:1.45; word-break:break-word; }
+  .hint code { background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:0 4px; font-size:11.5px; }
+  .hint a { color:var(--acc); }
+  .n { color:var(--bad); } .y { color:var(--ok); }
+
+  button { font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:7px 12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px; transition:background .15s,border-color .15s,transform .05s; }
+  button:hover:not(:disabled) { border-color:var(--acc); background:var(--accsoft); }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.sq { width:36px; height:36px; padding:0; flex:none; }
+  button.sm { padding:4px 10px; font-size:12.5px; }
+  button.primary { background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#fff; border-color:transparent; }
+  button.primary:hover:not(:disabled) { filter:brightness(1.08); background:linear-gradient(135deg,var(--acc),var(--acc2)); border-color:transparent; }
+  button.danger:hover:not(:disabled) { border-color:var(--bad); background:rgba(214,58,58,.1); }
+  select, input[type=number], textarea, #txt { font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; outline:none; transition:border-color .15s, box-shadow .15s; }
+  select:focus, input[type=number]:focus, textarea:focus, #txt:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--accsoft); }
+  select { width:100%; min-width:0; }
+  textarea { width:100%; resize:vertical; font-size:13px; line-height:1.45; }
+  input[type=range] { width:100%; accent-color:var(--acc); margin:2px 0 8px; }
+  input[type=number] { width:84px; }
+  .tog { display:flex; align-items:center; gap:10px; cursor:pointer; color:var(--fg); font-size:13.5px; }
+  .tog + .tog { margin-top:9px; }
+  .tog small { color:var(--mut); }
+  input[type=checkbox] { appearance:none; -webkit-appearance:none; width:36px; height:21px; border-radius:21px; background:var(--line); position:relative; cursor:pointer; flex:none; transition:background .15s; margin:0; }
+  input[type=checkbox]::after { content:""; position:absolute; top:2.5px; inset-inline-start:2.5px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.35); transition:inset-inline-start .15s; }
+  input[type=checkbox]:checked { background:var(--acc); }
+  input[type=checkbox]:checked::after { inset-inline-start:17.5px; }
+  input[type=checkbox]:focus-visible { box-shadow:0 0 0 3px var(--accsoft); }
+  #meter { height:6px; background:var(--line); border-radius:6px; overflow:hidden; margin:2px 0 12px; }
+  #meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ok),var(--acc)); transition:width .06s; }
+  .drop { outline:2px dashed var(--acc); outline-offset:-5px; background:var(--accsoft); }
+  details.adv { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
+  details.adv summary { cursor:pointer; color:var(--mut); font-size:12.5px; list-style:none; display:flex; align-items:center; gap:6px; user-select:none; }
+  details.adv summary::-webkit-details-marker { display:none; }
+  details.adv summary .ic { width:14px; height:14px; transition:transform .15s; }
+  details.adv[open] summary .ic { transform:rotate(180deg); }
+
+  /* ---------- main ---------- */
+  main { display:flex; flex-direction:column; min-width:0; height:100vh; position:relative; }
+  .top { display:flex; align-items:center; gap:10px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); }
+  #btnMenu { display:none; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:30px; border:1px solid var(--line); background:var(--panel2); font-size:12.5px; max-width:48vw; }
+  .pill span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--mut); flex:none; }
+  .pill.ok .dot { background:var(--ok); box-shadow:0 0 0 3px rgba(20,160,92,.18); }
+  .pill.busy .dot { background:var(--warn); animation:pulse 1.1s infinite; }
+  .pill.err .dot { background:var(--bad); }
+  .spacer { flex:1; }
+  .langbox { display:flex; align-items:center; gap:6px; color:var(--mut); }
+  .langbox select { width:auto; padding:6px 9px; font-size:13px; }
+  .chat { flex:1; position:relative; min-height:0; display:flex; flex-direction:column; }
+  #empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:8px; color:var(--mut); padding:24px; pointer-events:none; }
+  #empty .logo { width:64px; height:64px; border-radius:20px; margin-bottom:8px; }
+  #empty .logo .ic { width:30px; height:30px; }
+  #empty h3 { margin:0; font-size:20px; color:var(--fg); }
+  #empty p { margin:0; max-width:380px; }
+  .chat.has #empty { display:none; }
+  #log { flex:1; overflow-y:auto; padding:24px clamp(14px,4vw,48px) 12px; display:flex; flex-direction:column; gap:12px; scroll-behavior:smooth; }
+  .msg { width:fit-content; max-width:min(720px,90%); padding:10px 14px; border-radius:16px; white-space:pre-wrap; word-wrap:break-word; line-height:1.55; }
+  .me { background:var(--me); border:1px solid var(--accsoft); margin-inline-start:auto; border-end-end-radius:5px; }
+  .ai { background:var(--panel); border:1px solid var(--line); border-end-start-radius:5px; box-shadow:var(--shadow); }
+  .msg img { max-width:200px; border-radius:10px; display:block; margin-bottom:6px; }
+  .msg audio { display:block; margin-bottom:6px; height:34px; max-width:100%; }
+  .think { color:var(--mut); font-size:12.5px; margin-bottom:8px; padding:6px 10px; border-inline-start:3px solid var(--line); background:var(--panel2); border-radius:6px; }
+  .think summary { cursor:pointer; font-weight:600; }
+  .sys { align-self:center; text-align:center; color:var(--mut); font-size:12px; background:var(--panel2); border:1px solid var(--line); border-radius:20px; padding:3px 12px; max-width:90%; white-space:normal; }
+  .dots i { display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:var(--mut); animation:blink 1.2s infinite both; }
+  .dots i:nth-child(2) { animation-delay:.2s; } .dots i:nth-child(3) { animation-delay:.4s; }
+  @keyframes blink { 0%,80%,100% { opacity:.2; } 40% { opacity:1; } }
+  @keyframes pulse { 50% { opacity:.35; } }
+  @keyframes ring { 0% { box-shadow:0 0 0 0 rgba(214,58,58,.45); } 100% { box-shadow:0 0 0 14px rgba(214,58,58,0); } }
+
+  footer { padding:12px clamp(14px,4vw,48px) 18px; }
+  .composer { display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:6px 6px 6px 8px; box-shadow:var(--shadow); max-width:860px; margin:0 auto; }
+  .composer:focus-within { border-color:var(--acc); box-shadow:0 0 0 3px var(--accsoft), var(--shadow); }
+  #txt { flex:1; min-width:0; border:0; background:transparent; box-shadow:none !important; padding:8px 6px; font-size:14.5px; }
+  .composer button.round { width:40px; height:40px; border-radius:50%; padding:0; flex:none; }
+  #btnMic.on { background:var(--bad); border-color:var(--bad); color:#fff; animation:ring 1.4s infinite; }
+
+  @media (max-width:860px) {
+    .app { grid-template-columns:1fr; }
+    aside { position:fixed; inset:0 auto 0 0; width:min(352px,92vw); z-index:20; transform:translateX(-102%); transition:transform .2s; box-shadow:var(--shadow); }
+    [dir="rtl"] aside { inset:0 0 0 auto; transform:translateX(102%); }
+    body.nav-open aside { transform:none; }
+    #btnMenu { display:inline-flex; }
+    body.nav-open .scrim { display:block; }
+  }
+  @media (max-width:560px) {
+    #btnLangScan, #btnLangFolder { display:none; }
+    .top { padding:10px 12px; gap:8px; }
+    .pill { max-width:34vw; }
+    .langbox select { max-width:42vw; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12v0M7 8v8M11 4v16M15 8v8M19 10v4M22 12v0"/></symbol>
+</svg>
+
+<div class="app">
+<aside id="side">
+  <div class="brand">
+    <div class="logo"><svg class="ic"><use href="#i-wave"/></svg></div>
+    <div><b>TalkCraft</b><span data-i18n="brand.tag">Local voice assistant</span></div>
+  </div>
+
+  <!-- AI model -->
+  <section class="card">
+    <h2><svg class="ic"><use href="#i-cpu"/></svg><span class="grow" data-i18n="sec.llm">AI model</span><span class="badge" id="bAudio">audio: ?</span></h2>
+    <div class="row">
+      <select id="llmSel" class="grow"><option value="">…</option></select>
+      <button class="sq" id="btnLlmRefresh" data-i18n-title="llm.tip.refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="sq" id="btnLlmPick" data-i18n-title="llm.tip.pick"><svg class="ic"><use href="#i-folder"/></svg></button>
+      <button class="sq" id="btnLlmFolder" data-i18n-title="llm.tip.open"><svg class="ic"><use href="#i-open"/></svg></button>
+    </div>
+    <div class="hint" id="srvState"></div>
+    <div class="hint" id="llmHelp" style="display:none"></div>
+    <button class="sm primary" id="btnLlmPick2" style="display:none;margin-top:8px"><svg class="ic"><use href="#i-folder"/></svg><span data-i18n="llm.pickBtn">Choose model folder…</span></button>
+    <div class="hint" id="llmDir"></div>
+  </section>
+
+  <!-- Microphone -->
+  <section class="card">
+    <h2><svg class="ic"><use href="#i-mic"/></svg><span class="grow" data-i18n="sec.mic">Microphone</span><span class="badge" id="micBadge">OFF</span></h2>
+    <div id="meter"><i></i></div>
+    <label class="field"><span><span data-i18n="mic.threshold">Voice threshold</span>: <b id="thrV">0.025</b></span>
+      <input id="thr" type="range" min="0.003" max="0.08" step="0.001" value="0.025"></label>
+    <label class="field"><span><span data-i18n="mic.silence">Silence before sending</span>: <b id="silV">2</b> <span data-i18n="mic.sec">s</span></span>
+      <input id="sil" type="range" min="0.5" max="3" step="0.1" value="2"></label>
+    <div class="row"><button id="btnMicPanel" class="sm primary"><svg class="ic"><use href="#i-mic"/></svg><span id="btnMicPanelTxt" data-i18n="mic.start">Turn on mic</span></button> <button id="btnSend" class="sm" disabled><svg class="ic"><use href="#i-send"/></svg><span data-i18n="mic.sendNow">Send now</span></button></div>
+    <div class="hint" id="micState"></div>
+    <div class="hint" data-i18n="mic.hint">Tip: use a headset or earphones so the AI's voice doesn't feed back into the mic.</div>
+  </section>
+
+  <!-- Voice output -->
+  <section class="card" id="voiceCard">
+    <h2><svg class="ic"><use href="#i-volume"/></svg><span class="grow" data-i18n="sec.voice">Voice output</span></h2>
+    <label class="tog"><input type="checkbox" id="voiceOn" checked><span data-i18n="voice.enable">Speak replies (TTS + RVC)</span></label>
+    <label class="tog"><input type="checkbox" id="syncOn" checked><span data-i18n="voice.sync">Show text in sync with voice</span></label>
+    <label class="lbl" style="margin-top:14px" data-i18n="voice.voiceLbl">Voice model (RVC)</label>
+    <div class="row" style="margin-top:0">
+      <select id="voiceSel" class="grow"><option value="">…</option></select>
+      <button class="sq" id="btnVoiceRefresh" data-i18n-title="voice.tip.refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="sq" id="btnVoicePick" data-i18n-title="voice.tip.pick"><svg class="ic"><use href="#i-folder"/></svg></button>
+      <button class="sq" id="btnVoiceFolder" data-i18n-title="voice.tip.open"><svg class="ic"><use href="#i-open"/></svg></button>
+    </div>
+    <label class="lbl" style="margin-top:12px" data-i18n="voice.ttsLbl">Base voice / language (Piper TTS)</label>
+    <div class="row" style="margin-top:0">
+      <select id="ttsSel" class="grow"><option value="">…</option></select>
+      <button class="sq" id="btnTtsPick" data-i18n-title="tts.tip.pick"><svg class="ic"><use href="#i-folder"/></svg></button>
+      <button class="sq" id="btnTtsFolder" data-i18n-title="tts.tip.open"><svg class="ic"><use href="#i-open"/></svg></button>
+    </div>
+    <div class="hint" id="ttsDir"></div>
+    <div class="row" style="margin-top:12px">
+      <label class="field grow" style="margin:0"><span data-i18n="voice.pitch">Pitch (semitones)</span>
+        <input id="voicePitch" type="number" value="0" min="-24" max="24"></label>
+      <button id="btnVoiceTest" style="align-self:flex-end"><svg class="ic"><use href="#i-volume"/></svg><span data-i18n="voice.test">Test voice</span></button>
+    </div>
+    <div class="hint" id="voiceState"></div>
+    <div class="hint" id="voiceDir"></div>
+    <div class="hint" id="voicePending" style="display:none"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnVoiceAdd" data-i18n-title="voice.tip.add"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="voice.add">Add voice…</span></button>
+      <input type="file" id="voiceFile" accept=".pth,.index" multiple hidden>
+    </div>
+    <div class="hint" data-i18n-html="voice.addHint"></div>
+  </section>
+
+  <!-- Conversation -->
+  <section class="card">
+    <h2><svg class="ic"><use href="#i-chat"/></svg><span class="grow" data-i18n="sec.chat">Conversation</span></h2>
+    <label class="field"><span data-i18n="chat.system">System prompt</span>
+      <textarea id="sysp" rows="5"></textarea></label>
+    <label class="tog" style="margin-top:12px"><input type="checkbox" id="thinkOn" checked><span data-i18n="chat.think">Thinking</span></label>
+    <div class="hint" data-i18n="chat.thinkHint">Off = answer right away (faster). Budget limits thinking tokens (-1 = unlimited). Applies to the next message.</div>
+    <details class="adv">
+      <summary><svg class="ic"><use href="#i-chev"/></svg><span data-i18n="chat.advanced">Advanced</span></summary>
+      <div class="row" style="margin-top:12px">
+        <label class="field"><span data-i18n="chat.budget">Think budget</span><input id="thinkBudget" type="number" value="256" min="-1" max="8192" data-i18n-title="chat.budgetTip"></label>
+        <label class="field"><span data-i18n="chat.maxTok">Max tokens</span><input id="maxTok" type="number" value="4096" min="32" max="16384"></label>
+        <label class="field"><span data-i18n="chat.stall">Stall detect (s)</span><input id="stallSec" type="number" value="30" min="0" max="600" data-i18n-title="chat.stallTip"></label>
+      </div>
+    </details>
+    <div class="row" style="margin-top:14px"><button id="btnClear" class="danger"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="chat.reset">Reset chat</span></button></div>
+  </section>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<main>
+  <div class="top">
+    <button class="sq" id="btnMenu" data-i18n-title="nav.settings"><svg class="ic"><use href="#i-menu"/></svg></button>
+    <div class="pill" id="pill"><i class="dot"></i><span id="pillTxt">…</span></div>
+    <div class="spacer"></div>
+    <div class="langbox">
+      <svg class="ic"><use href="#i-globe"/></svg>
+      <select id="langSel" data-i18n-title="lang.label"><option value="en">English</option></select>
+      <button class="sq" id="btnLangScan" data-i18n-title="lang.rescan"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="sq" id="btnLangFolder" data-i18n-title="lang.open"><svg class="ic"><use href="#i-open"/></svg></button>
+      <button class="sq" id="btnTheme" data-i18n-title="theme.toggle"><svg class="ic"><use id="themeUse" href="#i-moon"/></svg></button>
+    </div>
+  </div>
+  <div class="chat" id="chat">
+    <div id="empty">
+      <div class="logo"><svg class="ic"><use href="#i-wave"/></svg></div>
+      <h3 data-i18n="empty.title">Start a conversation</h3>
+      <p data-i18n="empty.sub">Turn on the mic to talk, or type a message below.</p>
+    </div>
+    <div id="log"></div>
+  </div>
+  <footer>
+    <div class="composer">
+      <button class="round" id="btnMic" data-i18n-title="mic.toggle"><svg class="ic"><use href="#i-mic"/></svg></button>
+      <input id="txt" data-i18n-ph="chat.placeholder" placeholder="Type a message (Enter to send)" autocomplete="off">
+      <button class="round" id="btnStop" disabled data-i18n-title="chat.stop"><svg class="ic"><use href="#i-stop"/></svg></button>
+      <button class="round primary" id="btnTxt" data-i18n-title="chat.send"><svg class="ic"><use href="#i-send"/></svg></button>
+    </div>
+  </footer>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TARGET_SR = 16000;
+const MAX_UTT_SEC = 28;       // audio limit per utterance (Gemma audio encoder ~30 s)
+const MIN_UTT_SEC = 0.6;
+
+// ======================= i18n =======================
+// Strings come from the lang/ folder (served by server.py: GET /lang, GET /lang/<code>).
+// English is always loaded as the fallback for missing keys.
+const I18N = { code: 'en', dir: 'ltr', s: {}, base: {} };
+let LANGS = [];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function t(k, v) {                                   // plain text (textContent)
+  let s = I18N.s[k] ?? I18N.base[k] ?? k;
+  return v ? s.replace(/\{(\w+)\}/g, (m, n) => n in v ? v[n] : m) : s;
+}
+function th(k, v) {                                  // html context: values are escaped
+  const e = {}; for (const n in (v || {})) e[n] = esc(v[n]);
+  return t(k, e);
+}
+const strip = j => { const o = {}; for (const k in j) if (k !== '_meta' && typeof j[k] === 'string') o[k] = j[k]; return o; };
+function applyI18n() {
+  document.documentElement.lang = I18N.code; document.documentElement.dir = I18N.dir;
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-html]').forEach(e => e.innerHTML = t(e.dataset.i18nHtml));
+  document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = t(e.dataset.i18nTitle); e.setAttribute('aria-label', e.title); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => e.placeholder = t(e.dataset.i18nPh));
+  if (!sysDirty) $('sysp').value = t('chat.sysDefault');
+}
+let sysDirty = false;
+$('sysp').addEventListener('input', () => sysDirty = true);
+async function loadLangList() {
+  const j = await getJSON('/lang');
+  LANGS = j.languages || [];
+  const sel = $('langSel');
+  sel.innerHTML = LANGS.map(l => `<option value="${esc(l.code)}">${esc(l.native || l.name)}</option>`).join('') || '<option value="en">English</option>';
+  sel.value = I18N.code;
+  return j;
+}
+async function setLang(code) {
+  if (!Object.keys(I18N.base).length) { try { I18N.base = strip(await getJSON('/lang/en')); } catch (e) {} }
+  let j = {};
+  if (code !== 'en') { try { j = await getJSON('/lang/' + encodeURIComponent(code)); } catch (e) { code = 'en'; } }
+  else { try { j = await getJSON('/lang/en'); } catch (e) {} }
+  I18N.code = code; I18N.s = strip(j); I18N.dir = (j._meta && j._meta.dir === 'rtl') ? 'rtl' : 'ltr';
+  if ($('langSel').value !== code) $('langSel').value = code;
+  applyI18n();
+}
+function rerender() {                                // refresh every dynamically built text after a language change
+  setMicUI(micOn); setMic(micKey.k, micKey.v);
+  checkServer(true); loadVoices(); loadTts(); checkVoice(); refreshImport();
+}
+$('langSel').onchange = async () => {
+  await setLang($('langSel').value);
+  postJSON('/app/pref', { key: 'lang', value: I18N.code }).catch(() => {});
+  rerender();
+};
+$('btnLangScan').onclick = async () => {
+  try { await loadLangList(); log('sys', th('lang.scanned', { n: LANGS.length })); } catch (e) { log('sys', th('lang.scanFail', { err: e.message })); }
+};
+$('btnLangFolder').onclick = () => postJSON('/app/open', { what: 'lang' }).catch(() => {});
+function applyTheme(th0) {
+  if (th0 === 'light' || th0 === 'dark') document.documentElement.dataset.theme = th0; else delete document.documentElement.dataset.theme;
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  $('themeUse').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+}
+$('btnTheme').onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const n = dark ? 'light' : 'dark'; applyTheme(n); postJSON('/app/pref', { key: 'theme', value: n }).catch(() => {});
+};
+$('btnMenu').onclick = () => document.body.classList.toggle('nav-open');
+$('scrim').onclick = () => document.body.classList.remove('nav-open');
+
+let messages = [];            // history; media only kept in the last turn
+let busy = false, abortCtl = null;
+let micStream = null, audioCtx = null, procNode = null, micOn = false;
+let vad = { speaking:false, chunks:[], pre:[], lastVoice:0, startedAt:0, rate:48000, voiced:0, lastBusy:0 };
+const COOLDOWN_MS = 900;     // pause after the AI finishes speaking (speaker/room echo)
+const MIN_VOICED = 4;        // min 'voiced' chunks to count as speech rather than a click/noise
+
+// ---------- util ----------
+function log(cls, html) {
+  const d = document.createElement('div'); d.className = cls; d.innerHTML = html;
+  $('log').appendChild(d); $('chat').classList.add('has'); $('log').scrollTop = 1e9; return d;
+}
+function clearLog() { $('log').innerHTML = ''; $('chat').classList.remove('has'); }
+const DOTS = '<span class="dots"><i></i><i></i><i></i></span>';
+function b64FromBytes(u8) {
+  let s = '', step = 0x8000;
+  for (let i = 0; i < u8.length; i += step) s += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+  return btoa(s);
+}
+function setPill(cls, txt) { $('pill').className = 'pill ' + cls; $('pillTxt').textContent = txt; $('pill').title = txt; }
+
+// ---------- AI model (llama-server managed by server.py) ----------
+let llm = { state: 'idle', current: '', warm: '' }, llmTimer = null;
+let voiceInfo = { phase: 'loading', progress: { done: 0, total: 0 }, error: '' }, voiceTimer = null, allReadyShown = false, voiceErrShown = false;
+const VOICE_WAIT = ['idle', 'loading', 'warming', 'testing'];
+const voiceBusyWarm = () => $('voiceOn').checked && VOICE_WAIT.includes(voiceInfo.phase);
+const warmTxt = () => (voiceInfo.phase === 'loading' || voiceInfo.phase === 'idle' || !voiceInfo.progress.total) ? t('pill.voiceLoading') : t('pill.voiceWarming', { done: voiceInfo.progress.done, total: voiceInfo.progress.total });
+// "ready" = LLM loaded + LLM warmed up + voice (TTS+RVC) loaded, warmed up and self-tested
+function renderReady() {
+  if (llm.state !== 'ready') { allReadyShown = false; return; }
+  if (voiceBusyWarm()) { setPill('busy', warmTxt()); allReadyShown = false; return; }
+  if (llm.warm && llm.warm !== 'done') { setPill('busy', t('pill.llmWarming')); allReadyShown = false; return; }
+  setPill('ok', llm.current);
+  if (!allReadyShown) {
+    allReadyShown = true;
+    if (!$('log').children.length) log('sys', th('log.modelReady'));
+  }
+}
+function blockReason() {            // '' = OK to send, otherwise an HTML message
+  if (llm.state !== 'ready') return llm.state === 'loading' ? th('log.modelLoading') : llm.state === 'none' ? th('log.noModelFolder') : th('log.modelNotReady', { err: llm.error || t('log.pickOther') });
+  if (voiceBusyWarm()) return th('log.voiceWarming', { what: warmTxt() });
+  if (llm.warm && llm.warm !== 'done') return th('log.llmWarming');
+  return '';
+}
+async function getJSON(u, opt) {
+  const r = await fetch(u, opt);
+  if (!r.ok) { let m = r.status; try { m = (await r.json()).error || m; } catch (e) {} throw new Error(m); }
+  return r.json();
+}
+async function postJSON(u, o) { return getJSON(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); }
+function fmtSize(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'; }
+const setAudioBadge = v => { $('bAudio').innerHTML = esc(t('badge.audio')) + ': ' + v; $('bAudio').className = 'badge'; };
+async function checkServer(reload) {
+  let j;
+  try { j = await getJSON('/llm'); }
+  catch (e) { $('srvState').textContent = t('llm.serverNotReady', { err: e.message }); setPill('busy', t('pill.connecting')); return schedLlm(2000); }
+  const prev = llm.state; llm = j;
+  const sel = $('llmSel'), keep = sel.value;
+  if (reload !== false) {
+    sel.innerHTML = j.models.map(m => `<option value="${esc(m.name)}">${esc(m.title || m.name)} · ${fmtSize(m.size_mb)}${m.audio ? '' : ' · ' + esc(t('llm.textOnly'))}</option>`).join('')
+                    || `<option value="">${esc(t('llm.noneOpt'))}</option>`;
+    sel.value = j.current || keep;
+  }
+  sel.disabled = j.state === 'loading' || !j.models.length;
+  const help = $('llmHelp'), pick2 = $('btnLlmPick2');
+  help.style.display = 'none'; pick2.style.display = 'none';
+  $('llmDir').innerHTML = esc(t('common.folder')) + ': <code>' + esc(j.dir || '') + '</code>' + (j.custom ? ` <a href="#" id="llmReset">${esc(t('common.reset'))}</a>` : '');
+  if ($('llmReset')) $('llmReset').onclick = e => { e.preventDefault(); pickFolder('llm', true); };
+  if (j.state === 'none') {
+    setAudioBadge('-'); setPill('err', t('pill.none'));
+    $('srvState').textContent = t('llm.noModel');
+    help.style.display = ''; help.innerHTML = t('llm.noModelHelp'); pick2.style.display = '';
+  } else if (j.state === 'loading') {
+    setAudioBadge('…'); setPill('busy', t('pill.loading')); allReadyShown = false;
+    $('srvState').textContent = t('llm.loadingNamed', { name: j.current, sec: j.elapsed });
+  } else if (j.state === 'error') {
+    setAudioBadge('-'); setPill('err', t('pill.error'));
+    $('srvState').innerHTML = '<b class="n">' + th('llm.failedTitle', { name: j.current }) + '</b>';
+    help.style.display = ''; help.textContent = t('llm.failedHelp', { err: j.error });
+  } else if (j.state === 'ready') {
+    try {
+      const p = await getJSON('/props'), m = p.modalities || {};
+      setAudioBadge(m.audio ? `<b class="y">${esc(t('common.yes'))}</b>` : `<b class="n">${esc(t('common.no'))}</b>`);
+      $('bAudio').classList.toggle('on', !!m.audio);
+      $('srvState').textContent = t('llm.readyNamed', { name: j.current }) + (m.audio ? '' : t('llm.readyTextOnly'));
+      renderReady();
+      if (!m.audio && micOn) stopMic();
+    } catch (e) { $('srvState').textContent = t('llm.serverNotReady', { err: e.message }); setPill('busy', t('pill.connecting')); }
+  } else setPill('busy', t('pill.connecting'));
+  schedLlm(j.state === 'loading' || (j.state === 'ready' && j.warm !== 'done') ? 1000 : 15000);
+}
+function schedLlm(ms) { clearTimeout(llmTimer); llmTimer = setTimeout(() => checkServer(false), ms); }
+$('llmSel').onchange = async () => {
+  const name = $('llmSel').value; if (!name || name === llm.current) return;
+  if (busy && abortCtl) abortCtl.abort();
+  stopSpeech(); if (micOn) stopMic();
+  messages = []; clearLog();
+  log('sys', th('llm.switching', { name }));
+  $('srvState').textContent = t('llm.loadingNamed', { name, sec: 0 });
+  try { await postJSON('/llm/select', { name }); } catch (e) { log('sys', th('llm.switchFail', { err: e.message })); }
+  checkServer(false);
+};
+$('btnLlmRefresh').onclick = () => checkServer(true);
+async function pickFolder(what, reset) {
+  try {
+    const r = await postJSON('/app/folder', reset ? { what, reset: true } : { what });
+    if (r.cancelled) return;
+    if (what === 'llm') {
+      if (busy && abortCtl) abortCtl.abort();
+      stopSpeech(); if (micOn) stopMic();
+      messages = []; clearLog();
+      log('sys', th('log.llmFolder', { path: r.path }));
+      checkServer(true);
+    } else if (what === 'tts') {
+      log('sys', th('log.ttsFolder', { path: r.path }));
+      loadTts(); checkVoice();
+    } else {
+      log('sys', th('log.voiceFolder', { path: r.path }));
+      loadVoices();
+    }
+  } catch (e) { log('sys', th('log.folderFail', { err: e.message })); }
+}
+async function loadTts() {
+  try {
+    const j = await (await fetch('/tts')).json(), sel = $('ttsSel');
+    sel.innerHTML = j.models.map(m => `<option value="${esc(m.name)}">${esc(m.name)}${m.lang ? ' · ' + esc(m.lang) : ''}</option>`).join('')
+                    || `<option value="">${esc(t('tts.noneOpt'))}</option>`;
+    sel.value = j.current || '';
+    $('ttsDir').innerHTML = esc(t('tts.dirLbl')) + ': <code>' + esc(j.dir || '') + '</code>' + (j.custom ? ` <a href="#" id="ttsReset">${esc(t('common.reset'))}</a>` : '')
+      + (j.models.length ? '' : '<br>' + t('tts.empty'));
+    if ($('ttsReset')) $('ttsReset').onclick = e => { e.preventDefault(); pickFolder('tts', true); };
+  } catch (e) { $('ttsSel').innerHTML = `<option value="">${esc(t('voice.serverOff'))}</option>`; }
+}
+$('ttsSel').onchange = async () => {
+  const name = $('ttsSel').value; if (!name) return;
+  stopSpeech();
+  try { await postJSON('/tts/select', { name }); log('sys', th('tts.selected', { name })); checkVoice(); }
+  catch (e) { log('sys', th('tts.selectFail', { err: e.message })); loadTts(); }
+};
+$('btnTtsPick').onclick = () => pickFolder('tts');
+$('btnTtsFolder').onclick = () => postJSON('/app/open', { what: 'tts' }).catch(() => {});
+$('btnLlmPick').onclick = () => pickFolder('llm');
+$('btnLlmPick2').onclick = () => pickFolder('llm');
+$('btnVoicePick').onclick = () => pickFolder('voices');
+$('btnLlmFolder').onclick = () => postJSON('/app/open', { what: 'llm' }).catch(() => {});
+$('btnVoiceFolder').onclick = () => postJSON('/app/open', { what: 'voices' }).catch(() => {});
+
+// ---------- mic + VAD ----------
+const now0 = () => performance.now();
+let micKey = { k: 'mic.closed', v: null };
+function setMic(k, v) { micKey = { k, v }; $('micState').textContent = t(k, v); }
+function setMicUI(on) {
+  $('btnMic').classList.toggle('on', on); $('btnSend').disabled = !on;
+  $('btnMicPanelTxt').textContent = t(on ? 'mic.stop' : 'mic.start'); $('btnMicPanel').classList.toggle('danger', on);
+  $('micBadge').textContent = t(on ? 'mic.on' : 'mic.off'); $('micBadge').classList.toggle('on', on);
+}
+$('btnMic').onclick = $('btnMicPanel').onclick = async () => { micOn ? stopMic() : await startMic(); };
+async function startMic() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 } });
+  } catch (e) { setMic('mic.failed', { err: e.message }); return; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  vad.rate = audioCtx.sampleRate;
+  const src = audioCtx.createMediaStreamSource(micStream);
+  procNode = audioCtx.createScriptProcessor(4096, 1, 1);
+  const mute = audioCtx.createGain(); mute.gain.value = 0;
+  src.connect(procNode); procNode.connect(mute); mute.connect(audioCtx.destination);
+  procNode.onaudioprocess = onAudio;
+  micOn = true; vad.speaking = false; vad.chunks = []; vad.pre = [];
+  setMicUI(true); setMic('mic.listening');
+}
+function stopMic() {
+  micOn = false;
+  try { procNode.disconnect(); audioCtx.close(); } catch (e) {}
+  if (micStream) micStream.getTracks().forEach(x => x.stop());
+  micStream = null; procNode = null; vad.speaking = false; vad.chunks = [];
+  setMicUI(false); $('meter').firstElementChild.style.width = '0'; setMic('mic.closed');
+}
+function onAudio(ev) {
+  const x = ev.inputBuffer.getChannelData(0);
+  let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+  const rms = Math.sqrt(s / x.length);
+  $('meter').firstElementChild.style.width = Math.min(100, rms * 900) + '%';
+  if (busy || speakBusy() || !allReadyShown) { vad.speaking = false; vad.chunks = []; vad.pre = []; vad.voiced = 0; vad.lastBusy = now0(); return; }   // don't record while the model answers/speaks
+  if (now0() - vad.lastBusy < COOLDOWN_MS) { vad.pre = []; return; }   // wait for echo to fade
+  const copy = new Float32Array(x), now = performance.now(), thr = +$('thr').value;
+  if (!vad.speaking) {
+    vad.pre.push(copy); if (vad.pre.length > 3) vad.pre.shift();
+    if (rms > thr) {
+      vad.speaking = true; vad.chunks = vad.pre.slice(); vad.pre = [];
+      vad.startedAt = now; vad.lastVoice = now; vad.voiced = 1; setMic('mic.capturing');
+    }
+    return;
+  }
+  vad.chunks.push(copy);
+  if (rms > thr) { vad.lastVoice = now; vad.voiced++; }
+  const dur = (now - vad.startedAt) / 1000, quiet = (now - vad.lastVoice) / 1000;
+  if (quiet > +$('sil').value || dur > MAX_UTT_SEC) finishUtterance();
+}
+function finishUtterance() {
+  const chunks = vad.chunks, voiced = vad.voiced; vad.chunks = []; vad.speaking = false; vad.pre = []; vad.voiced = 0;
+  setMic('mic.listening');
+  let n = 0; chunks.forEach(c => n += c.length);
+  if (n / vad.rate < MIN_UTT_SEC || voiced < MIN_VOICED) return;          // too short / just noise
+  const all = new Float32Array(n); let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
+  sendAudio(all, vad.rate);
+}
+$('btnSend').onclick = () => { if (vad.speaking && vad.chunks.length) finishUtterance(); };
+
+function downsample(buf, inRate, outRate) {
+  if (inRate === outRate) return buf;
+  const ratio = inRate / outRate, n = Math.floor(buf.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(buf.length, Math.floor((i + 1) * ratio));
+    let s = 0; for (let j = a; j < b; j++) s += buf[j]; out[i] = s / Math.max(1, b - a);
+  }
+  return out;
+}
+function encodeWav(f32, sr) {
+  const buf = new ArrayBuffer(44 + f32.length * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + f32.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, f32.length * 2, true);
+  for (let i = 0; i < f32.length; i++) { const s = Math.max(-1, Math.min(1, f32[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Uint8Array(buf);
+}
+function sendAudio(f32, rate) {
+  const wav = encodeWav(downsample(f32, rate, TARGET_SR), TARGET_SR);
+  send({ audioWav: wav });
+}
+
+// ---------- voice output (TTS -> RVC) ----------
+const sp = { q: [], busy: false, gen: 0, audio: null, errShown: false, turns: new Set() };
+const speakBusy = () => sp.busy || sp.q.length > 0;
+function cleanForSpeech(s) {
+  return s.replace(/```[\s\S]*?```/g, ' ').replace(/\*[^*]*\*/g, ' ').replace(/\[[^\]]*\]/g, ' ')
+          .replace(/https?:\/\/\S+/g, ' ').replace(/[#*_`>~|]/g, ' ')
+          .replace(/\p{Extended_Pictographic}/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+// ---- AI reply rendering. Sync mode: text appears as its audio plays ----
+function renderTurn(tn) {
+  const txt = tn.sync ? tn.shown : tn.ans;
+  let h = tn.think ? `<details class="think"><summary>${esc(t('chat.thinking'))}</summary>${esc(tn.think)}</details>` : '';
+  if (txt) h += esc(txt);
+  else if (!tn.think) h += (tn.sync && tn.ans) ? '<i>' + esc(t('voice.preparing')) + '</i>' : DOTS;
+  tn.out.innerHTML = h; $('log').scrollTop = 1e9;
+}
+function flushTurn(tn) {      // show all text now (stop / error / voice off / done)
+  tn.flushed = true; tn.shown = tn.ans; renderTurn(tn); sp.turns.delete(tn);
+}
+function speakText(raw, turn) {
+  const show = !!(turn && turn.sync);
+  const s = cleanForSpeech(raw);
+  const speakable = $('voiceOn').checked && /[\p{L}\p{N}]/u.test(s);
+  if (!speakable) {          // nothing to say, but keep text order
+    if (show) { sp.q.push({ p: null, gen: sp.gen, turn, text: raw }); pumpSpeech(); }
+    return;
+  }
+  const gen = sp.gen;
+  const p = fetch('/speak', { method: 'POST', signal: AbortSignal.timeout(45000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: s, voice: $('voiceSel').value || undefined, pitch: +$('voicePitch').value }) })
+    .then(async r => {
+      if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200));
+      $('voiceState').textContent = t('voice.timing', { tts: r.headers.get('X-Tts-Ms'), rvc: r.headers.get('X-Rvc-Ms') });
+      return URL.createObjectURL(await r.blob());
+    });
+  p.catch(() => {});
+  sp.q.push({ p, gen, turn: show ? turn : null, text: raw });
+  pumpSpeech();
+}
+function playClip(url, it) {
+  return new Promise(res => {
+    const turn = it.turn, a = new Audio(url); sp.audio = a;
+    const base = turn ? turn.shown : '';
+    const words = it.text.match(/\s*\S+\s*/g) || [it.text];
+    let raf = 0;
+    const tick = () => {
+      if (turn && !turn.flushed && a.duration > 0 && isFinite(a.duration)) {
+        const f = Math.min(1, a.currentTime / (a.duration * 0.92));          // text finishes slightly before audio
+        turn.shown = base + words.slice(0, Math.max(1, Math.ceil(words.length * f))).join('');
+        renderTurn(turn);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    let wd = 0, finished = false;
+    const fin = () => {
+      if (finished) return; finished = true;
+      clearInterval(wd); cancelAnimationFrame(raf);
+      if (turn && !turn.flushed) { turn.shown = base + it.text; renderTurn(turn); }
+      res();
+    };
+    a.onplaying = () => { if (!raf) tick(); };
+    a.onended = a.onerror = fin;
+    // watchdog: a clip that never starts / stops advancing must not block the voice queue forever
+    let lastT = -1, still = 0, began = 0;
+    wd = setInterval(() => {
+      began++;
+      if (a.currentTime !== lastT) { lastT = a.currentTime; still = 0; } else if (!a.paused || began > 8) still++;
+      if ((a.currentTime === 0 && began > 10) || still > 8) { console.warn('audio clip stuck, skipped'); try { a.pause(); } catch (e) {} fin(); }
+    }, 1000);
+    a.play().catch(fin);
+  });
+}
+async function pumpSpeech() {
+  if (sp.busy) return;
+  sp.busy = true;
+  while (sp.q.length) {
+    const it = sp.q.shift();
+    let url = null;
+    if (it.p) {
+      try { url = await it.p; }
+      catch (e) { if (!sp.errShown) { sp.errShown = true; log('sys', th('voice.speakFail', { err: e.message })); } }
+    }
+    if (it.gen !== sp.gen) continue;
+    if (url) await playClip(url, it);
+    else if (it.turn && !it.turn.flushed) { it.turn.shown += it.text; renderTurn(it.turn); }   // voice failed -> text still shown
+  }
+  sp.busy = false; sp.audio = null;
+  for (const tn of [...sp.turns]) if (tn.done) flushTurn(tn);
+}
+function stopSpeech() {
+  sp.gen++; sp.q = [];
+  for (const tn of [...sp.turns]) flushTurn(tn);
+  if (sp.audio) { const a = sp.audio; a.pause(); a.dispatchEvent(new Event('ended')); }
+}
+// split text into sentences (only at ". " / "? " / "! " / newline boundaries)
+function nextChunks(txt, idx, final) {
+  const out = [], re = /[.!?\u2026]+["')\]]*\s+|\n+/g; re.lastIndex = idx; let m, last = idx;
+  while ((m = re.exec(txt))) { const end = m.index + m[0].length; out.push(txt.slice(last, end)); last = end; }
+  if (final && last < txt.length) { out.push(txt.slice(last)); last = txt.length; }
+  return [out, last];
+}
+async function checkVoice() {
+  clearTimeout(voiceTimer);
+  let next = 20000;
+  try {
+    const r = await fetch('/voice/health', { signal: AbortSignal.timeout(5000) });
+    let j = {}; try { j = await r.json(); } catch (e) {}          // 503 while loading still carries phase/progress
+    if (!j.phase) throw new Error(r.status);
+    voiceInfo = { phase: j.phase, progress: j.progress || { done: 0, total: 0 }, error: j.error || '' };
+    if (j.phase === 'ready') {
+      $('voiceState').textContent = t('voice.ready', { model: j.model, tts: j.tts, device: j.device }) + (j.rvc ? '' : t('voice.rvcOff'));
+      voiceErrShown = false;
+    } else if (j.phase === 'error') {
+      $('voiceState').textContent = t('voice.initFail', { err: j.error });
+      if (!voiceErrShown) { voiceErrShown = true; log('sys', th('voice.initFail', { err: j.error })); }
+    } else if (j.phase === 'off') {
+      $('voiceState').textContent = t('voice.off');
+    } else {
+      $('voiceState').textContent = t(j.phase === 'testing' ? 'voice.testing' : 'voice.warming', { done: voiceInfo.progress.done, total: voiceInfo.progress.total });
+      next = 1000;                                                  // follow the warm-up closely
+    }
+  } catch (e) { $('voiceState').textContent = t('voice.notReady'); next = 2000; }
+  renderReady();
+  voiceTimer = setTimeout(checkVoice, next);
+}
+async function loadVoices() {
+  try {
+    const j = await (await fetch('/voices')).json(), sel = $('voiceSel'), keep = sel.value;
+    sel.innerHTML = j.voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)}${v.index ? '' : esc(t('voice.noIndex'))}</option>`).join('')
+                    || `<option value="">${esc(t('voice.none'))}</option>`;
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : j.current;
+    if (!keep) $('voicePitch').value = j.pitch;
+    $('voiceDir').innerHTML = esc(t('common.folder')) + ': <code>' + esc(j.dir || '') + '</code>' + (j.custom ? ` <a href="#" id="voiceReset">${esc(t('common.reset'))}</a>` : '')
+      + (j.voices.length ? '' : '<br>' + t('voice.noVoices'));
+    if ($('voiceReset')) $('voiceReset').onclick = e => { e.preventDefault(); pickFolder('voices', true); };
+    refreshImport();
+  } catch (e) { $('voiceSel').innerHTML = `<option value="">${esc(t('voice.serverOff'))}</option>`; }
+}
+// ---------- voice import (.pth -> voice.onnx, done by the tool in tools/) ----------
+let impTimer = null, impNote = null, impSeen = new Set();     // impNote = { k, v } (translated at render time)
+async function refreshImport() {
+  let j; try { j = await getJSON('/voice/import'); } catch (e) { return; }
+  const box = $('voicePending'), pl = j.pending || [], L = [];
+  if (impNote) L.push(th(impNote.k, impNote.v));
+  if (j.running) L.push('<b>' + th('imp.converting', { name: j.current, sec: j.elapsed }) + '</b>' + (j.queue.length ? th('imp.queue', { list: j.queue.join(', ') }) : ''));
+  let newOk = false;
+  for (const [n, r] of Object.entries(j.results || {})) {
+    if (r.ok && !impSeen.has(n)) { impSeen.add(n); newOk = true; log('sys', th('imp.ready', { name: n, ver: r.version || '?' })); }
+    if (!r.ok && !j.running) L.push(`<b class="n">${th('imp.failed', { name: n, msg: r.msg })}</b>`);
+  }
+  if (!j.running && pl.length) {
+    L.push(j.tool ? th('imp.pending', { n: pl.length, list: pl.join(', ') }) + ` <button id="btnImpAll" class="sm" style="margin-inline-start:6px">${esc(t('imp.convert'))}</button>`
+                  : th('imp.noTool', { n: pl.length, list: pl.join(', ') }));
+  }
+  box.style.display = L.length ? '' : 'none';
+  box.innerHTML = L.map(x => `<div>${x}</div>`).join('');
+  const b = $('btnImpAll'); if (b) b.onclick = () => startImport();
+  $('btnVoiceAdd').disabled = j.running;
+  if (newOk) loadVoices();
+  clearTimeout(impTimer);
+  if (j.running) impTimer = setTimeout(refreshImport, 1000);
+}
+async function startImport() {
+  impNote = null;
+  try { const r = await postJSON('/voice/import', {}); if (!r.queued.length) impNote = { k: 'imp.nothing' }; }
+  catch (e) { impNote = { k: 'imp.cantConvert', v: { err: e.message } }; }
+  refreshImport();
+}
+async function uploadVoiceFiles(files) {
+  files = [...files].filter(f => /\.(pth|index)$/i.test(f.name));
+  if (!files.length) { impNote = { k: 'imp.onlyTypes' }; return refreshImport(); }
+  try {
+    for (const f of files) {
+      impNote = { k: 'imp.uploading', v: { name: f.name, mb: (f.size / 1e6).toFixed(0) } }; refreshImport();
+      await getJSON('/voice/upload?filename=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+    }
+  } catch (e) { impNote = { k: 'imp.uploadFail', v: { err: e.message } }; return refreshImport(); }
+  impNote = null;
+  if (files.some(f => /\.pth$/i.test(f.name))) await startImport(); else refreshImport();
+}
+$('btnVoiceAdd').onclick = () => $('voiceFile').click();
+$('voiceFile').onchange = e => { uploadVoiceFiles(e.target.files); e.target.value = ''; };
+const vc = $('voiceCard');
+['dragenter', 'dragover'].forEach(ev => vc.addEventListener(ev, e => { e.preventDefault(); vc.classList.add('drop'); }));
+['dragleave', 'drop'].forEach(ev => vc.addEventListener(ev, e => { e.preventDefault(); vc.classList.remove('drop'); }));
+vc.addEventListener('drop', e => uploadVoiceFiles(e.dataTransfer.files));
+$('btnVoiceRefresh').onclick = () => { loadVoices(); loadTts(); };
+$('voiceSel').onchange = async () => {                   // warm the newly picked voice first (no cold GPU compile mid-sentence)
+  sp.errShown = false;
+  if (voiceInfo.phase === 'ready') {
+    $('voiceState').textContent = t('voice.warmOne');
+    try { await postJSON('/voice/warm', { voice: $('voiceSel').value }); } catch (e) {}
+    checkVoice();
+  }
+  speakText(t('voice.sample'));
+};
+$('voiceOn').addEventListener('change', renderReady);
+$('btnVoiceTest').onclick = () => { sp.errShown = false; speakText(t('voice.testPhrase')); };
+
+// ---------- send to the model ----------
+function compactHistory() {      // drop old media so context & VRAM don't balloon
+  messages = messages.map(m => {
+    if (m.role !== 'user' || typeof m.content === 'string') return m;
+    const txt = m.content.filter(p => p.type === 'text').map(p => p.text).join(' ');
+    const had = m.content.filter(p => p.type !== 'text').map(p => p.type === 'input_audio' ? t('hist.voice') : t('hist.image'));
+    return { role: 'user', content: (txt ? txt + ' ' : '') + (had.length ? t('hist.sent', { what: had.join('+') }) : '') };
+  });
+}
+function isLooping(s) {                                  // last 50 chars appear >=4x in the last 600 = model is looping
+  if (s.length < 300) return false;
+  const u = s.slice(-50), tt = s.slice(-600); let c = 0, i = -u.length;
+  while ((i = tt.indexOf(u, i + u.length)) >= 0) c++;
+  return c >= 4;
+}
+async function recoverLlm() {                            // llama server not answering /health -> restart the model, wait until ready
+  try { const r = await fetch('/health', { signal: AbortSignal.timeout(3000) }); if (r.ok) return; } catch (e) {}
+  log('sys', th('log.recovering'));
+  try { await postJSON('/llm/restart', {}); } catch (e) {}
+  for (let i = 0; i < 150; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    try { const j = await getJSON('/llm'); llm = j; if (j.state === 'ready' || j.state === 'error' || j.state === 'none') return; } catch (e) {}
+  }
+}
+async function send(arg, retry = 0, boost = false) {
+  const { text = '', audioWav = null } = arg;
+  if (busy) return;
+  const why = blockReason();
+  if (why) { log('sys', why); return; }
+  busy = true; $('btnStop').disabled = false; stopSpeech();
+  compactHistory();
+  if (!retry) {                                          // a retry reuses the same user message (not added again)
+    const parts = [];
+    let bubble = '';
+    if (audioWav) {
+      parts.push({ type: 'input_audio', input_audio: { data: b64FromBytes(audioWav), format: 'wav' } });
+      const url = URL.createObjectURL(new Blob([audioWav], { type: 'audio/wav' }));
+      bubble += `<audio controls src="${url}"></audio>🎤 ${th('log.voiceBubble')}`;
+    }
+    if (text) { parts.push({ type: 'text', text }); bubble += esc(text); }
+    messages.push({ role: 'user', content: parts });
+    log('msg me', bubble);
+  }
+
+  const out = log('msg ai', DOTS);
+  const turn = { out, think: '', ans: '', shown: '', sync: $('voiceOn').checked && $('syncOn').checked, done: false, flushed: false };
+  if (turn.sync) sp.turns.add(turn);
+  let t0 = performance.now(), tFirst = 0, nTok = 0;
+  let spIdx = 0, spBuf = '', spFirst = true; sp.errShown = false;
+  const feedSpeech = final => {
+    const [chunks, ni] = nextChunks(turn.ans, spIdx, final); spIdx = ni;
+    for (const c of chunks) { spBuf += c; if (spBuf.length >= (spFirst ? 12 : 30)) { speakText(spBuf, turn); spBuf = ''; spFirst = false; } }
+    if (final && spBuf.trim()) { speakText(spBuf, turn); spBuf = ''; }
+  };
+  abortCtl = new AbortController();
+  let stallWhy = '', again = false, lastAct = performance.now(), loopTick = 0;
+  const wd = setInterval(() => {
+    const lim = Math.max(0, +$('stallSec').value) * 1000;
+    if (!lim || stallWhy || !abortCtl) return;
+    const idle = performance.now() - lastAct;
+    if (idle > (nTok ? lim : Math.max(lim * 4, 120000))) { stallWhy = nTok ? t('why.noToken', { sec: Math.round(idle / 1000) }) : t('why.noResp'); abortCtl.abort(); }
+  }, 1000);
+  try {
+    const r = await fetch('/v1/chat/completions', {
+      method: 'POST', signal: abortCtl.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'local', stream: true, max_tokens: +$('maxTok').value, temperature: boost ? 1.0 : 0.8, ...(boost ? { repeat_penalty: 1.15 } : {}),
+        chat_template_kwargs: { enable_thinking: $('thinkOn').checked },
+        ...($('thinkOn').checked ? (+$('thinkBudget').value >= 0 ? { thinking_budget_tokens: +$('thinkBudget').value } : {}) : { thinking_budget_tokens: 0 }),
+        messages: [{ role: 'system', content: $('sysp').value }, ...messages]
+      })
+    });
+    if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 400));
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    const render = () => renderTurn(turn);
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      lastAct = performance.now();
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+        try {
+          const dl = JSON.parse(d).choices?.[0]?.delta || {};
+          if (dl.reasoning_content) turn.think += dl.reasoning_content;
+          if (dl.content) { turn.ans += dl.content; feedSpeech(false); }
+          if (dl.content || dl.reasoning_content) {
+            nTok++; if (!tFirst) tFirst = performance.now(); render();
+            if (++loopTick % 25 === 0 && (isLooping(turn.ans) || isLooping(turn.think))) { stallWhy = t('why.loop'); boost = true; abortCtl.abort(); }
+          }
+        } catch (e) {}
+      }
+    }
+    feedSpeech(true);
+    turn.done = true; if (!speakBusy()) flushTurn(turn); else renderTurn(turn);
+    messages.push({ role: 'assistant', content: turn.ans });
+    const sec = (performance.now() - t0) / 1000;
+    log('sys', th('log.timing', { ms: ((tFirst || performance.now()) - t0 | 0), n: nTok, sec: sec.toFixed(1) }));
+  } catch (e) {
+    turn.done = true;
+    if (stallWhy && (e.name === 'AbortError' || /abort|network|fetch/i.test(e.message))) {
+      again = true; sp.turns.delete(turn); stopSpeech(); out.remove();
+      log('sys', th('log.stalled', { why: stallWhy }) + (retry < 2 ? ' ' + th('log.retrying') : ''));
+    } else if (e.name === 'AbortError') { flushTurn(turn); messages.push({ role: 'assistant', content: turn.ans || t('log.stoppedAns') }); log('sys', th('log.stopped')); }
+    else { sp.turns.delete(turn); messages.pop(); out.innerHTML = '<b class="n">' + th('log.error') + '</b> ' + esc(e.message); }
+  } finally { clearInterval(wd); busy = false; abortCtl = null; $('btnStop').disabled = !speakBusy(); }
+  if (again) {
+    if (retry >= 2) { messages.pop(); log('sys', th('log.stallGiveUp')); return; }
+    await recoverLlm();
+    return send(arg, retry + 1, boost);
+  }
+}
+
+$('btnTxt').onclick = () => {
+  const x = $('txt').value.trim(); if (!x) return;
+  if (busy) return;                                          // keep the typed text so nothing is lost
+  const why = blockReason();
+  if (why) { log('sys', why); return; }
+  $('txt').value = ''; send({ text: x });
+};
+$('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('btnTxt').click(); });
+$('btnStop').onclick = () => { if (abortCtl) abortCtl.abort(); stopSpeech(); };
+$('btnClear').onclick = () => { stopSpeech(); messages = []; clearLog(); log('sys', th('log.reset')); };
+$('thr').oninput = () => $('thrV').textContent = $('thr').value;
+$('sil').oninput = () => $('silV').textContent = $('sil').value;
+
+// ---------- boot: language first (default English), then everything else ----------
+(async function boot() {
+  applyTheme(null);
+  let pref = { current: 'en' };
+  try { pref = await loadLangList(); } catch (e) {}
+  if (pref.theme === 'light' || pref.theme === 'dark') applyTheme(pref.theme);
+  let code = pref.current || 'en';
+  if (!LANGS.some(l => l.code === code)) code = 'en';
+  await setLang(code);
+  setMicUI(false); setMic('mic.closed');
+  checkServer(true); loadVoices(); loadTts(); checkVoice();
+})();
+</script>
+</body>
+</html>
