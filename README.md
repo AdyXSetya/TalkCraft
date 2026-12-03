@@ -165,7 +165,7 @@ TalkCraft stands on the shoulders of [llama.cpp](https://github.com/ggml-org/lla
 
 ## License
 
-Copyright © 2026 AdyXSetya. TalkCraft is free software under the **GNU General Public License v3.0 or later**; see [LICENSE](LICENSE).
+Copyright © 2026 AdyXSetya(Xyraori). TalkCraft is free software under the **GNU General Public License v3.0 or later**; see [LICENSE](LICENSE).
 
 The choice follows from a dependency: the Piper runtime (`piper-tts`) that TalkCraft installs and uses is GPL-3.0-or-later, and so is the espeak-ng phonemizer embedded in it. Models and voices you load are *not* covered by this license.
 
