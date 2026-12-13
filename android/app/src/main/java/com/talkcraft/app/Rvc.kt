@@ -28,9 +28,6 @@ import kotlin.math.min
  */
 class Rvc(ctx: Context) {
     private val assets = ctx.applicationContext.assets
-    private val prefs = ctx.getSharedPreferences("rvc", Context.MODE_PRIVATE)
-    /** Pakai berkas *_int8.onnx kalau ada (lebih kecil dan biasanya lebih cepat; kualitas harus didengar). Bisa dimatikan dari UI untuk A/B. */
-    @Volatile var useInt8 = prefs.getBoolean("int8", true)
 
     val base = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models")
     val rvcDir = File(base, "rvc")
@@ -73,31 +70,22 @@ class Rvc(ctx: Context) {
     @Volatile var lastAudioMs = 0L
 
     /**
-     * contentvec_int8.onnx (hasil build/quantize_contentvec.py) dipakai kalau ada dan INT8 menyala.
-     * Kalau hanya INT8 yang ada, dipakai walau INT8 dimatikan (tidak ada pilihan lain).
+     * contentvec_int8.onnx (hasil build/quantize_contentvec.py) dipakai kalau ada.
      */
     private fun contentvecFile(): File {
         val q = File(rvcDir, "contentvec_int8.onnx"); val f = File(rvcDir, "contentvec.onnx")
-        return if (q.isFile && (useInt8 || !f.isFile)) q else f
+        return if (q.isFile) q else f
     }
 
     /** Sama untuk suara: voice_int8.onnx (hasil build/quantize_voice.py) lawan voice.onnx. */
     private fun voiceFile(dir: File): File {
         val q = File(dir, "voice_int8.onnx"); val f = File(dir, "voice.onnx")
-        return if (q.isFile && (useInt8 || !f.isFile)) q else f
+        return if (q.isFile) q else f
     }
 
     fun engineFiles() = contentvecFile().isFile && File(rvcDir, "swift.onnx").isFile
     fun hasEngineInt8() = File(rvcDir, "contentvec_int8.onnx").isFile
     fun hasVoiceInt8(name: String) = File(File(voicesDir, name), "voice_int8.onnx").isFile
-
-    /** Nyalakan/matikan INT8 (A/B di HP). Sesi dilepas, dimuat ulang di latar; cache kalimat tidak berlaku lagi. */
-    @Synchronized fun setInt8(on: Boolean) {
-        if (on == useInt8) return
-        useInt8 = on; prefs.edit().putBoolean("int8", on).apply()
-        resetEngine(); stamp++
-        if (available()) preload(voices().first())
-    }
 
     fun voices(): List<String> =
         (voicesDir.listFiles() ?: emptyArray()).filter { File(it, "voice.onnx").isFile && File(it, "meta.json").isFile }

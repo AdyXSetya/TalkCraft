@@ -429,10 +429,6 @@
         <button class="sq" id="btnVoiceFolder" data-i18n-title="voice.tip.open"><svg class="ic"><use href="#i-open"/></svg></button>
       </div>
       <div class="hint" id="voiceDelMsg" style="display:none"></div>
-      <div id="int8Box" style="display:none">
-        <label class="tog" style="margin-top:12px"><input type="checkbox" id="int8On"><span data-i18n="voice.int8">Use INT8 files (faster)</span></label>
-        <div class="hint" id="int8State"></div>
-      </div>
       <div class="row" style="margin-top:14px">
         <button id="btnVoiceAdd" data-i18n-title="voice.tip.add"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="voice.add">Add voice…</span></button>
         <input type="file" id="voiceFile" accept=".pth,.index" multiple hidden>
@@ -1391,22 +1387,6 @@ async function checkVoice() {
   voiceTimer = setTimeout(checkVoice, next);
 }
 let voicesMobile = false, voiceTimer2 = null, lastVoices = null;
-// INT8 (Android): shown only when an *_int8.onnx file exists. The switch lets you A/B on the phone (press "Test voice" and compare the RVC ms).
-function renderInt8() {
-  const j = lastVoices; if (!j) return;
-  const cur = (j.voices || []).find(v => v.name === $('voiceSel').value);
-  const any = j.engine_int8 || (j.voices || []).some(v => v.int8);
-  $('int8Box').style.display = any ? '' : 'none';
-  $('int8On').checked = !!j.use_int8;
-  const q = has => has ? (j.use_int8 ? 'INT8' : 'FP32') : 'FP32';
-  $('int8State').textContent = t('voice.int8State', { cv: q(j.engine_int8), voice: cur ? q(cur.int8) : '-' }) + ' ' + t('voice.int8Hint');
-}
-$('int8On').onchange = async () => {
-  const on = $('int8On').checked; $('int8On').disabled = true;
-  try { await postJSON('/rvc/int8', { on }); log('sys', t(on ? 'voice.int8Enabled' : 'voice.int8Disabled')); }
-  catch (e) { log('sys', th('voice.int8Fail', { err: e.message })); }
-  $('int8On').disabled = false; await loadVoices(); checkVoice();
-};
 async function loadVoices() {
   try {
     const j = await (await fetch('/voices')).json(), sel = $('voiceSel'), keep = sel.value;
@@ -1420,7 +1400,7 @@ async function loadVoices() {
       $('btnVoicePick').style.display = 'none';              // same action as "Add voice…"; its slot is used by the delete button
       $('btnVoiceDel').style.display = ''; $('btnVoiceDel').disabled = !j.voices.length;
       $('btnVoiceRefresh').title = t('voice.tip.refreshM');
-      lastVoices = j; renderInt8();
+      lastVoices = j;
       $('btnVoiceAdd').title = t('voice.tip.pickM');
       const h2 = document.querySelector('[data-i18n-html="voice.addHint"]'); if (h2) h2.innerHTML = t('voice.addHintM');
       const L = [];
@@ -1511,7 +1491,6 @@ const vc = $('voiceCard');
 ['dragleave', 'drop'].forEach(ev => vc.addEventListener(ev, e => { e.preventDefault(); vc.classList.remove('drop'); }));
 vc.addEventListener('drop', e => uploadVoiceFiles(e.dataTransfer.files));
 $('btnVoiceRefresh').onclick = () => { loadVoices(); loadTts(); };
-$('voiceSel').addEventListener('change', renderInt8);
 $('voiceSel').onchange = async () => {                   // warm the newly picked voice first (no cold GPU compile mid-sentence)
   sp.errShown = false;
   if (voiceInfo.phase === 'ready') {

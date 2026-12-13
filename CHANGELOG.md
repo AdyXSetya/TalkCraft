@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- Android: the RVC engine (ContentVec INT8 and SwiftF0) is now bundled in the APK and installed automatically on first launch. FP32 ContentVec can still be imported from the UI.
+
 ## [2.0.0] - 2026-12-13
 
 TalkCraft gets a face and a pocket version: a 3D avatar that moves and speaks with the assistant, and an Android app that runs the same pipeline on the phone.

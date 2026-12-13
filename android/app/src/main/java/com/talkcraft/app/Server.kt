@@ -280,17 +280,13 @@ class Server(private val ctx: Context, private val llm: Llm, private val tts: Tt
                 rvc.remove(req().getString("name")); synchronized(cache) { cache.clear() }
                 send(o, 200, """{"ok":true}""")
             } catch (e: Exception) { send(o, 400, JSONObject().put("error", e.message ?: "gagal").toString()) }
-            p == "/rvc/int8" -> try {
-                rvc.setInt8(req().getBoolean("on")); synchronized(cache) { cache.clear() }
-                send(o, 200, """{"ok":true}""")
-            } catch (e: Exception) { send(o, 400, JSONObject().put("error", e.message ?: "gagal").toString()) }
             p == "/voices" -> {
                 val list = JSONArray(); rvc.voices().forEach { list.put(JSONObject().put("name", it).put("index", false).put("size_mb", rvc.sizeMb(it)).put("int8", rvc.hasVoiceInt8(it))) }
                 send(o, 200, JSONObject().put("dir", rvc.base.absolutePath).put("custom", false).put("voices", list)
                     .put("current", pickVoice(null) ?: "").put("pitch", 0).put("pending", JSONArray(rvc.pending))
                     .put("mobile", true).put("busy", rvc.busy).put("import_error", rvc.importError).put("engine", rvc.engineFiles())
                     .put("engine_error", if (rvc.phase == "error") rvc.error else "")
-                    .put("engine_int8", rvc.hasEngineInt8()).put("use_int8", rvc.useInt8).toString())
+                    .put("engine_int8", rvc.hasEngineInt8()).toString())
             }
             p == "/rvc/tune/status" -> {
                 val rs = JSONArray(); rvc.tuneResults.forEach { rs.put(JSONObject().put("label", it.label).put("ms", it.ms).put("audio_ms", it.audioMs)) }
