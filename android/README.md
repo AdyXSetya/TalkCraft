@@ -11,7 +11,7 @@ RVC (CPU, tanpa index.npy): salin model dari PC dengan `push_rvc.bat` (butuh `co
 dan minimal satu folder `models\voices\<nama>` berisi `voice.onnx` + `meta.json`; semuanya hasil export tanpa --fp16).
 Tanpa model RVC, suara tetap keluar memakai Piper saja.
 
-Mesin RVC (`contentvec.onnx`, `swift.onnx`) sekarang ikut dibundel ke APK oleh `run.bat` dan dipasang otomatis saat app dibuka. Jalankan `setup.bat` di folder utama dulu (tanpa `-Fp16`). `push_rvc.bat` hanya perlu untuk menyalin suara.
+Mesin RVC (`contentvec_int8.onnx`, `swift.onnx`; FP32 tetap bisa diimpor lewat "Tambah suara") sekarang ikut dibundel ke APK oleh `run.bat` dan dipasang otomatis saat app dibuka. Jalankan `setup.bat` di folder utama dulu (tanpa `-Fp16`), lalu `python build/quantize_contentvec.py dist/TalkCraft/models/rvc/contentvec.onnx`. `push_rvc.bat` hanya perlu untuk menyalin suara.
 Belum ada: index.npy, model fp16, gambar, foreground service.
 
 ## Optimasi RVC (v0.2)

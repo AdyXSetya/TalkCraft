@@ -8,10 +8,11 @@ if exist "..\app\web\bg" xcopy /y /q /s /i "..\app\web\bg" "app\src\main\assets\
 if exist "..\lang" xcopy /y /q "..\lang\*.json" "app\src\main\assets\lang\" >nul
 rem Mesin RVC ikut dibundel ke APK. Tanpa berkas ini build dihentikan.
 set "RVC=..\dist\TalkCraft\models\rvc"
-if not exist "%RVC%\contentvec.onnx" set "RVC=..\models\rvc"
-for %%F in (contentvec.onnx swift.onnx) do if not exist "%RVC%\%%F" (echo %%F tidak ada. Jalankan setup.bat di folder utama dulu, tanpa -Fp16. & pause & exit /b 1)
-if not exist app\src\main\assets\rvc mkdir app\src\main\assets\rvc
-for %%F in (contentvec.onnx swift.onnx) do copy /y "%RVC%\%%F" "app\src\main\assets\rvc\" >nul || (echo Gagal menyalin %%F & pause & exit /b 1)
+if not exist "%RVC%\contentvec_int8.onnx" set "RVC=..\models\rvc"
+for %%F in (contentvec_int8.onnx swift.onnx) do if not exist "%RVC%\%%F" (echo %%F tidak ada. Jalankan setup.bat tanpa -Fp16, lalu build\quantize_contentvec.py. & pause & exit /b 1)
+if exist app\src\main\assets\rvc rmdir /s /q app\src\main\assets\rvc
+mkdir app\src\main\assets\rvc
+for %%F in (contentvec_int8.onnx swift.onnx) do copy /y "%RVC%\%%F" "app\src\main\assets\rvc\" >nul || (echo Gagal menyalin %%F & pause & exit /b 1)
 set "JAVA_HOME=%~dp0.tools\jdk"
 set "ANDROID_HOME=%~dp0.tools\sdk"
 set "ANDROID_SDK_ROOT=%~dp0.tools\sdk"

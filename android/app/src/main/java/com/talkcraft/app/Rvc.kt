@@ -227,7 +227,7 @@ class Rvc(ctx: Context) {
         kotlin.concurrent.thread {
             synchronized(importLock) {
                 try {
-                    for (name in listOf("contentvec.onnx", "swift.onnx")) {
+                    for (name in listOf("contentvec_int8.onnx", "swift.onnx")) {
                         val dest = File(rvcDir, name)
                         if (dest.isFile) continue        // sudah terpasang / diimpor sendiri oleh pengguna
                         assets.openFd("rvc/$name").use { fd -> place(fd.createInputStream(), fd.length, dest) }
