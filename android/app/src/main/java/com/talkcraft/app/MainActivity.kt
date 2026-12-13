@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         tts = Tts(applicationContext)
         tts.start()
         rvc = Rvc(applicationContext)
-        rvc.voices().firstOrNull()?.let { if (rvc.engineFiles()) rvc.preload(it) }
+        rvc.installBundled()
         server = Server(this, llm, tts, rvc, pick = { what -> runOnUiThread { when (what) { "llm" -> pickModel(false); "mmproj" -> pickModel(true); else -> pickImport(what) } } },
             note = { msg -> runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() } })
         server.start()

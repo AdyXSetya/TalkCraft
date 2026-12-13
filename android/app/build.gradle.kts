@@ -12,6 +12,7 @@ android {
         minSdk = 28; targetSdk = 35; versionCode = 2; versionName = "2.0.0"
         ndk { abiFilters += "arm64-v8a" }
     }
+    androidResources { noCompress += "onnx" }   // supaya assets.openFd() bisa dipakai
     packaging {
         jniLibs {
             useLegacyPackaging = true

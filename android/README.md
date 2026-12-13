@@ -10,6 +10,8 @@ Sudah ada: chat, mikrofon (butuh mmproj audio), suara Piper Indonesia.
 RVC (CPU, tanpa index.npy): salin model dari PC dengan `push_rvc.bat` (butuh `contentvec.onnx`, `swift.onnx` di `models\rvc`
 dan minimal satu folder `models\voices\<nama>` berisi `voice.onnx` + `meta.json`; semuanya hasil export tanpa --fp16).
 Tanpa model RVC, suara tetap keluar memakai Piper saja.
+
+Mesin RVC (`contentvec.onnx`, `swift.onnx`) sekarang ikut dibundel ke APK oleh `run.bat` dan dipasang otomatis saat app dibuka. Jalankan `setup.bat` di folder utama dulu (tanpa `-Fp16`). `push_rvc.bat` hanya perlu untuk menyalin suara.
 Belum ada: index.npy, model fp16, gambar, foreground service.
 
 ## Optimasi RVC (v0.2)

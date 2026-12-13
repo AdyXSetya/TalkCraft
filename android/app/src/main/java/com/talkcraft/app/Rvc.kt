@@ -27,6 +27,7 @@ import kotlin.math.min
  * Belum didukung dibanding versi PC: index.npy (retrieval), model fp16, audio > 40 detik (dilewati, pakai suara Piper).
  */
 class Rvc(ctx: Context) {
+    private val assets = ctx.applicationContext.assets
     private val prefs = ctx.getSharedPreferences("rvc", Context.MODE_PRIVATE)
     /** Pakai berkas *_int8.onnx kalau ada (lebih kecil dan biasanya lebih cepat; kualitas harus didengar). Bisa dimatikan dari UI untuk A/B. */
     @Volatile var useInt8 = prefs.getBoolean("int8", true)
@@ -217,6 +218,27 @@ class Rvc(ctx: Context) {
             if (engineChanged || last != null) { resetEngine(); if (available()) preload(last ?: voices().first()) }
             Unit
         } finally { busy = false }
+    }
+
+    // ---------------------------------------------------------------- mesin bawaan APK
+    /** Pasang mesin dari assets/rvc kalau belum ada di HP, lalu panaskan suara pertama. Panggil sekali saat app dibuka. */
+    fun installBundled() {
+        busy = true                                      // UI menampilkan "memproses" selama menyalin
+        kotlin.concurrent.thread {
+            synchronized(importLock) {
+                try {
+                    for (name in listOf("contentvec.onnx", "swift.onnx")) {
+                        val dest = File(rvcDir, name)
+                        if (dest.isFile) continue        // sudah terpasang / diimpor sendiri oleh pengguna
+                        assets.openFd("rvc/$name").use { fd -> place(fd.createInputStream(), fd.length, dest) }
+                        stamp++
+                    }
+                } catch (e: Throwable) {
+                    importError = "gagal memasang mesin RVC: ${e.message}"; Log.e(TAG, "installBundled", e)
+                } finally { busy = false }
+            }
+            if (available()) preload(voices().first())
+        }
     }
 
     // ---------------------------------------------------------------- sesi
