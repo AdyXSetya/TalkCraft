@@ -14,7 +14,24 @@ Microphone → LLM → text-to-speech → voice conversion (RVC) → avatar, all
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-<img src="docs/screenshot.png" alt="TalkCraft interface" width="860">
+[Features](#highlights) · [Platforms](#platform-support) · [Quick start](#quick-start) · [Avatar](#avatar) · [Android](#android) · [Tech stack](#tech-stack)
+
+<p>
+<img src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white" alt="Python">
+<img src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin">
+<img src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript">
+<img src="https://img.shields.io/badge/three.js-000000?logo=threedotjs&logoColor=white" alt="three.js">
+<img src="https://img.shields.io/badge/ONNX%20Runtime-005CED?logo=onnx&logoColor=white" alt="ONNX Runtime">
+<img src="https://img.shields.io/badge/llama.cpp-local%20LLM-444444" alt="llama.cpp">
+<img src="https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white" alt="Android">
+</p>
+
+<table align="center">
+<tr>
+<td align="center" valign="middle"><img src="docs/screenshot.png" alt="TalkCraft on desktop" width="640"><br><sub>Desktop (Windows / Linux)</sub></td>
+<td align="center" valign="middle"><img src="docs/screenshot-mobile.png" alt="TalkCraft on Android" width="230"><br><sub>Android</sub></td>
+</tr>
+</table>
 
 </div>
 
@@ -42,6 +59,35 @@ TalkCraft is the *engine*, not a model. You bring a language model (any GGUF fil
 - **Self-healing chat.** Stalled or looping generations are detected, cancelled and retried automatically.
 - **Multilingual UI.** English and Indonesian included; add a language by copying one JSON file ([lang/README.md](lang/README.md)). Light and dark themes.
 - **Portable.** A build is a single folder with its own Python and `llama-server`; no system Python required.
+
+## Tech stack
+
+| Layer | Desktop (Windows / Linux) | Android |
+|---|---|---|
+| **Language** | Python 3 (private standalone runtime, standard-library `http.server`), JavaScript | Kotlin 2.0 on JDK 17 |
+| **Interface** | One HTML/CSS/JavaScript page, no framework, English and Indonesian i18n | The same page inside an Android `WebView` |
+| **LLM** | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` (CUDA, Vulkan or CPU), OpenAI-compatible API | llama.cpp for arm64, started as a native process |
+| **Text-to-speech** | [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`) | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) running Piper voices |
+| **Voice conversion** | RVC on [ONNX Runtime](https://onnxruntime.ai/) (DirectML on Windows): ContentVec + SWIFT pitch + your voice, with NumPy and soxr; no PyTorch at runtime | The same RVC chain ported to Kotlin on ONNX Runtime Android 1.22 (CPU, optional INT8) |
+| **Avatar** | WebGL with [three.js](https://threejs.org/) 0.169 and [three-vrm](https://github.com/pixiv/three-vrm) 3.3; own PMX, VMD/BVMD and physics code | The same code in the WebView |
+| **Local server** | `ThreadingHTTPServer` on `127.0.0.1` | Small Kotlin server on `ServerSocket` (same endpoints) |
+| **Build** | PowerShell and Bash scripts, [uv](https://github.com/astral-sh/uv) | Gradle 8.9, Android Gradle Plugin 8.7, `compileSdk` 35, `minSdk` 28, `arm64-v8a` |
+
+No Electron, no Flutter, no React Native: the desktop app is a Python process with a browser window, and the APK is a thin Kotlin shell around the same web UI, which keeps both small.
+
+### How it fits together
+
+```mermaid
+flowchart LR
+    IN["Microphone or text"] --> UI["Web UI"]
+    UI --> SRV["Local server"]
+    SRV --> LLM["LLM · llama.cpp"]
+    LLM --> TTS["Piper TTS"]
+    TTS --> RVC["RVC · ONNX Runtime"]
+    RVC --> OUT["Voice"]
+    RVC --> AV["3D avatar · three.js"]
+    LLM -. emotion and pose tags .-> AV
+```
 
 ## Platform support
 
