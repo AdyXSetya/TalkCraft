@@ -75,6 +75,7 @@ $appDst = Join-Path $Dest "app"
 New-Item -ItemType Directory -Force -Path (Join-Path $appDst "web") | Out-Null
 Get-ChildItem (Join-Path $Pkg "app") -Filter "*.py" -File | Copy-Item -Destination $appDst -Force
 Copy-Item (Join-Path $Pkg "app\web\realtime_input.html") (Join-Path $appDst "web") -Force
+foreach ($d in "vrm", "vendor", "bg") { $t = Join-Path $appDst "web\$d"; if (Test-Path $t) { Remove-Item $t -Recurse -Force }; Copy-Item (Join-Path $Pkg "app\web\$d") $t -Recurse -Force }   # avatar VRM + three.js lokal
 $langDst = Join-Path $Dest "lang"
 New-Item -ItemType Directory -Force -Path $langDst | Out-Null
 Get-ChildItem (Join-Path $Pkg "lang") -File | Copy-Item -Destination $langDst -Force
@@ -144,7 +145,7 @@ if ($keep.Count -eq 0) { $bad += @(Get-ChildItem $Dest -Recurse -Include "*.gguf
 if (Test-Path (Join-Path $Dest "data\browser")) { $bad += Get-Item (Join-Path $Dest "data\browser") }
 if ($bad.Count -gt 0) { throw "Paket tidak bersih, ada: $(($bad | ForEach-Object { $_.FullName }) -join '; ')" }
 $must = @("start.bat", "config.json", "runtime\python\python.exe", "runtime\llama\llama-server.exe", "app\launcher.py", "app\server.py",
-          "app\llm_manager.py", "app\voice_import.py", "app\rvc_onnx.py", "app\web\realtime_input.html", "lang\en.json", "lang\id.json", "models\rvc\contentvec.onnx", "models\rvc\swift.onnx")
+          "app\llm_manager.py", "app\voice_import.py", "app\rvc_onnx.py", "app\platform_util.py", "app\web\realtime_input.html", "app\web\vrm\vrm-avatar.js", "app\web\vrm\lipsync.js", "app\web\vendor\three.module.min.js", "lang\en.json", "lang\id.json", "models\rvc\contentvec.onnx", "models\rvc\swift.onnx")
 if (-not $NoTools) { $must += "tools\python\python.exe", "tools\python\Lib\site-packages\.tools_ok_v3" }   # penanda: alat impor selesai dirakit, bukan setengah jadi
 $gone = $must | Where-Object { -not (Test-Path (Join-Path $Dest $_)) }
 if ($gone) { throw "Berkas wajib hilang dari paket: $($gone -join ', ')" }

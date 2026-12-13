@@ -265,11 +265,15 @@ foreach ($d in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
 Get-ChildItem (Join-Path $Pkg "app") -Filter "*.py" -File | Copy-Item -Destination $AppOut -Force   # semua modul app (launcher, server, llm_manager, rvc_onnx, ...)
 New-Item -ItemType Directory -Force -Path (Join-Path $AppOut "web") | Out-Null
 Copy-Item (Join-Path $Pkg "app\web\realtime_input.html") (Join-Path $AppOut "web") -Force
+foreach ($d in "vrm", "vendor", "bg") { $t = Join-Path $AppOut "web\$d"; if (Test-Path $t) { Remove-Item $t -Recurse -Force }; Copy-Item (Join-Path $Pkg "app\web\$d") $t -Recurse -Force }   # avatar VRM + three.js lokal
 # bahasa UI: en/id bawaan selalu ditimpa (kunci baru ikut), berkas bahasa tambahan buatan pengguna tidak disentuh
 $LangOut = Join-Path $Out "lang"
 New-Item -ItemType Directory -Force -Path $LangOut | Out-Null
 Get-ChildItem (Join-Path $Pkg "lang") -File -ErrorAction SilentlyContinue | Copy-Item -Destination $LangOut -Force
 Copy-Item (Join-Path $Pkg "start.bat") $Out -Force
+# ikon + pembuat pintasan desktop
+if (Test-Path (Join-Path $Pkg "assets\icon")) { New-Item -ItemType Directory -Force -Path (Join-Path $Out "assets") | Out-Null; Copy-Item (Join-Path $Pkg "assets\icon") (Join-Path $Out "assets") -Recurse -Force }
+Copy-Item (Join-Path $Pkg "buat-shortcut.ps1") $Out -Force -ErrorAction SilentlyContinue
 $cfgOut = Join-Path $Out "config.json"
 if ($Force -or -not (Test-Path $cfgOut)) {
     $cfg = Get-Content (Join-Path $Pkg "config.json") -Raw | ConvertFrom-Json

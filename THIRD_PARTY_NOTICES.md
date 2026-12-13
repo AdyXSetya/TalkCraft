@@ -13,6 +13,9 @@ TalkCraft's own code is licensed under the GPL-3.0-or-later (see [LICENSE](LICEN
 | [ONNX Runtime](https://onnxruntime.ai/) | Running the voice models (with DirectML on Windows) | MIT |
 | [PyTorch](https://pytorch.org/) | Build time only: converting RVC voices to ONNX | BSD-3-Clause |
 | [uv](https://github.com/astral-sh/uv) and [python-build-standalone](https://github.com/astral-sh/python-build-standalone) | Fetching the private Python runtime | uv: MIT or Apache-2.0; Python: PSF license |
+| [three.js](https://threejs.org/) | 3D rendering for the avatar (copy in `app/web/vendor`) | MIT |
+| [@pixiv/three-vrm](https://github.com/pixiv/three-vrm) and `three-vrm-animation` | Loading VRM models and VRMA animations (copy in `app/web/vendor`) | MIT |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Piper text-to-speech in the Android app | Apache-2.0 |
 | Other Python packages (numpy, soxr, onnx, faiss, scikit-learn, …) | Voice pipeline and tools | Each under its own license; see the `*.dist-info` folders in `runtime/python` and `tools/python` of a build |
 
 Model files you load yourself (LLM `.gguf` files, RVC `.pth` voices) and the RVC support models fetched by Applio (ContentVec, RMVPE and similar) are **not** covered by TalkCraft's license and keep the terms of their authors.
@@ -26,3 +29,5 @@ A package made with `pack.ps1` / `pack.sh` bundles the components above, includi
 - do not add LLMs or RVC voices you are not allowed to redistribute (the packaging scripts leave them out by default).
 
 The simplest way to avoid redistribution questions is to publish the source only and let users run the setup script themselves.
+
+- @pixiv/three-vrm-animation 3.3.3 (MIT, pixiv Inc.) — app/web/vendor/three-vrm-animation.module.min.js

@@ -27,12 +27,23 @@ if not exist "%LN%" (
   exit /b 1
 )
 
+for %%F in (launcher.py server.py llm_manager.py voice_import.py rvc_onnx.py platform_util.py) do (
+  if not exist "%~dp0app\%%F" (
+    echo.
+    echo [GAGAL] File aplikasi tidak lengkap: app\%%F
+    echo         Folder dist ini dibuat dari versi lama. Jalankan refresh-dist.bat di folder proyek, atau build.ps1 ulang.
+    >> "%LOG%" echo GAGAL: app\%%F tidak ada
+    pause
+    exit /b 1
+  )
+)
+
 "%PY%" "%LN%" %*
 set "RC=%ERRORLEVEL%"
 >> "%LOG%" echo kode keluar: %RC%
 if not "%RC%"=="0" (
   echo.
-  echo Aplikasi berhenti dengan error (kode %RC%).
+  echo Aplikasi berhenti dengan error ^(kode %RC%^).
   echo Log: %~dp0data\logs   ^(start.log, server.log^)
   pause
 )

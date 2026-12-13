@@ -25,3 +25,7 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# internal planning / dev notes (not published)
+/docs/CHECKPOINT.md
+/android/planning.md

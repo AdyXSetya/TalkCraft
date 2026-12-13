@@ -2,13 +2,14 @@
 
 # TalkCraft
 
-**Asisten suara lokal dan privat: bicara dengan LLM dan dengarkan jawabannya dalam suara pilihanmu.**
+**Asisten suara lokal dan privat dengan avatar 3D: bicara dengan LLM dan dengarkan jawabannya, dalam suara pilihanmu, lewat karakter yang bergerak dan berbicara.**
 
-Mikrofon → LLM → text-to-speech → konversi suara (RVC), semuanya di komputermu sendiri.
+Mikrofon → LLM → text-to-speech → konversi suara (RVC) → avatar, semuanya di komputer atau HP-mu sendiri.
 
-[![Versi](https://img.shields.io/badge/versi-1.0.0-7c6cf0)](CHANGELOG.md)
+[![Versi](https://img.shields.io/badge/versi-2.0.0-7c6cf0)](CHANGELOG.md)
 [![Windows](https://img.shields.io/badge/Windows-didukung-0078d4)](#dukungan-platform)
 [![Linux](https://img.shields.io/badge/Linux-CPU%20%2B%20CUDA-e95420)](#dukungan-platform)
+[![Android](https://img.shields.io/badge/Android-arm64-3ddc84)](#android)
 [![Lisensi](https://img.shields.io/badge/lisensi-GPL--3.0--or--later-blue)](LICENSE)
 
 [English](README.md) · **Bahasa Indonesia**
@@ -26,6 +27,7 @@ TalkCraft adalah *mesin*, bukan model. Kamu membawa model bahasa (file GGUF apa 
 1. **Mendengar** – hidupkan mikrofon (ambang suara dan jeda diam bisa diatur) atau cukup mengetik.
 2. **Berpikir** – LLM berjalan lokal lewat `llama-server`. Input audio dan gambar bisa dipakai bila modelmu punya berkas `mmproj`. Mode berpikir bisa dihidupkan atau dimatikan per pesan.
 3. **Berbicara** – jawaban dibacakan suara dasar [Piper](https://github.com/OHF-Voice/piper1-gpl) (bahasa apa pun) lalu diubah ke suara RVC pilihanmu.
+4. **Tampil** – avatar 3D opsional (VRM atau PMX/MMD) menggerakkan mulut mengikuti suara, menampilkan emosi yang dipilih AI, dan bisa menari dengan animasimu.
 
 ### Keunggulan
 
@@ -33,6 +35,8 @@ TalkCraft adalah *mesin*, bukan model. Kamu membawa model bahasa (file GGUF apa 
 - **Model dibawa sendiri.** LLM, suara RVC, dan suara Piper adalah *data*: pilih dari dropdown atau arahkan ke folder mana pun di drive mana pun. Tidak ada yang dibundel.
 - **RVC tanpa PyTorch saat berjalan.** Konversi suara memakai ONNX Runtime (ContentVec + pitch Swift + suaramu), jadi aplikasi jadinya kecil dan portabel.
 - **Impor suara dari UI.** Seret `.pth` RVC (dan `.index`) ke kartu suara; otomatis dikonversi ke ONNX (sekitar 25–60 dtk per suara).
+- **Avatar 3D.** Muat model VRM atau PMX (MMD) dan animasi `.vrma` / `.vmd` / `.bvmd` milikmu sendiri, lengkap dengan sinkron bibir, ekspresi, musik opsional per animasi, dan fisika rambut/pakaian. Lihat [Avatar](#avatar).
+- **Aplikasi Android.** Alur yang sama berjalan offline di HP arm64. Lihat [Android](#android).
 - **Teks sinkron dengan suara.** Opsional: tiap kalimat muncul tepat saat suaranya mulai diputar.
 - **"Siap" benar-benar siap.** Lampu status hijau baru menyala setelah LLM termuat, suara dipanaskan, dan uji otomatis Piper → RVC lulus.
 - **Obrolan yang menyembuhkan diri.** Generasi yang macet atau berputar-putar dideteksi, dibatalkan, dan diulang otomatis.
@@ -46,6 +50,7 @@ TalkCraft adalah *mesin*, bukan model. Kamu membawa model bahasa (file GGUF apa 
 | **Windows 10/11 (x64)** | Dirilis | Konversi suara di GPU lewat DirectML (GPU merek apa pun, otomatis jatuh ke CPU). Varian `llama-server` dipilih otomatis: CUDA, Vulkan, atau CPU. |
 | **Linux, CPU** | Diuji di WSL2 (Ubuntu) | Build, jalan, suara, alat impor, dan pengemasan terverifikasi. |
 | **Linux, NVIDIA CUDA** | Diuji di WSL2 (RTX 3050 Laptop, 4 GB) | LLM berjalan di GPU; konversi suara berjalan di CPU. |
+| **Android 9+ (arm64)** | Baru di 2.0 | Chat offline, mikrofon, Piper, dan konversi suara di CPU langsung di HP. Baru diuji di HP penulis; lihat [Android](#android). |
 | Linux, AMD (Vulkan / ROCm) | **Belum diuji** | Skrip setup bisa mengunduh varian llama.cpp ini, tetapi belum ada yang memverifikasinya. |
 | Desktop Linux asli, aarch64, konversi suara di GPU (`--ort cuda`) | **Belum diuji** | Eksperimental atau belum terverifikasi. |
 
@@ -96,6 +101,33 @@ Taruh proyek di dalam filesystem Linux (misalnya `~/TalkCraft`), bukan di `/mnt/
 
 > Pakai headset atau earphone supaya suara asisten tidak masuk kembali ke mikrofon.
 
+## Avatar
+
+Buka tab **Chat** untuk melihat avatar di samping percakapan (seret pembatas untuk mengubah ukuran, atau sembunyikan dengan tombol ikon orang di header chat). Semuanya diatur di **Setelan → Avatar**; berkas yang kamu tambahkan disimpan di `data/avatar/`.
+
+| Apa | Format | Catatan |
+|---|---|---|
+| Model | `.vrm`, atau model PMX dalam `.zip` | Satu VRM kecil sudah disertakan. Untuk PMX, zip folder modelnya (`.pmx` beserta tekstur). Zip berisi beberapa `.pmx` memakai yang paling lengkap sebagai karakter; sisanya (payung, senjata, aksesori) bisa dipegang di tangan atau dipasang di punggung. |
+| Animasi | `.vrma`, `.vmd`, `.bvmd` | Gerakan MMD dipetakan ke model VRM dan diputar di model PMX dengan IK. Tambahkan berkas musik dengan nama yang sama agar diputar sinkron. |
+| Latar | gambar, GIF, video | Video dibisukan, diulang, dan dijeda saat tersembunyi. |
+
+- **Ekspresi dari AI.** Asisten bisa menaruh tag emosi seperti `[[happy]]` dan tag pose `{{pose}}` di jawabannya; tag dihapus dari teks yang tampil dan dipakai untuk wajah dan pose. Bentuk mulut mengikuti audio suara yang sebenarnya.
+- **Fisika PMX.** Rambut dan pakaian memakai rigid body dan joint yang tersimpan di modelnya, jadi tidak perlu setelan per model. Kalau model yang berat bergerak terlalu liar, turunkan **Ayunan** dan naikkan **Redaman** di Setelan → Avatar (disimpan per model).
+- **Isi model PMX.** Morph pakaian (misalnya melepas jas hujan), sakelar kacamata, dan daftar tampil/sembunyi untuk setiap material model.
+- Di **Android** avatar mati secara bawaan; nyalakan dengan tombol ikon orang di header chat.
+
+Model dan animasi tidak dibundel dan tetap memiliki lisensinya sendiri. Periksa aturan pembuatnya sebelum memakai atau membagikannya.
+
+## Android
+
+TalkCraft 2.0 menyertakan aplikasi Android (Kotlin + WebView) di [`android/`](android/README.md) yang memakai ulang UI desktop dan menjalankan alurnya di HP tanpa internet: llama.cpp untuk LLM, Piper lewat sherpa-onnx, dan RVC lewat ONNX Runtime di CPU.
+
+1. Build APK di PC Windows dengan `android\setup.bat` dan `android\run.bat` (rincian di [android/README.md](android/README.md)).
+2. Buka aplikasinya lalu impor LLM (dan berkas `mmproj` bila ingin input mikrofon dan gambar), suara Piper, dan suara RVC lewat pemilih berkas. Tidak perlu menyalin apa pun secara manual.
+3. Suara RVC diimpor dalam bentuk ONNX (`.zip` berisi `voice.onnx` + `meta.json`); konversi `.pth` di PC dulu. Tanpa suara RVC, kamu mendengar suara Piper biasa.
+
+Batasan: hanya arm64, konversi suara hanya di CPU dan bisa lebih lambat dari waktu nyata di HP kelas menengah (coba berkas INT8), belum ada pencarian `index.npy`, suara Piper terbatas pada fonem Indonesia dan Inggris, dan belum ada foreground service, jadi biarkan aplikasi tetap terbuka saat bekerja.
+
 ## Konfigurasi
 
 Pengaturan ada di `config.json` di samping `start.bat` / `start.sh`. Pilihan dari UI (folder, bahasa, tema) disimpan di `data/settings.json` dan menang atas `config.json`.
@@ -136,10 +168,11 @@ Paket mengikuti varian `llama-server` yang kamu build (CUDA, Vulkan, atau CPU), 
 setup.bat / setup.sh     build satu langkah (Windows / Linux)
 start.bat / start.sh     jalankan hasil build (dari dist/TalkCraft)
 config.json              pengaturan bawaan
-app/                     launcher, server, pengelola LLM, RVC ONNX, UI web
+app/                     launcher, server, pengelola LLM, RVC ONNX, UI web, avatar (app/web/vrm)
 lang/                    bahasa UI (en, id)
 build/                   skrip build, setup, pengemasan, dan uji
-docs/                    screenshot dan catatan pengembang (CHECKPOINT.md)
+android/                 aplikasi Android (Kotlin) dan skrip bantunya
+docs/                    screenshot dan catatan rilis
 ```
 
 Folder hasil `deps/` (bahan build yang diunduh) dan `dist/` (hasil build) diabaikan git.
@@ -153,6 +186,8 @@ Folder hasil `deps/` (bahan build yang diunduh) dan `dist/` (hasil build) diabai
 | `--llama cuda` tetapi LLM terasa lambat | Cek `nvidia-smi` menunjukkan `llama-server` memakai memori GPU. Di WSL2 perlu driver NVIDIA Windows yang baru (570+ untuk CUDA 12.8). |
 | Meter mikrofon diam di WSL2 | Browser Windows yang memegang mikrofon; cek pengaturan input Windows dan izin browser. |
 | Folder suara berupa symlink menampilkan ".pth belum dikonversi" | Sudah diperbaiki di 1.0.0 (symlink diikuti); perbarui lalu tekan refresh. |
+| Rambut atau pakaian avatar PMX bergetar atau terbang | Setelan → Avatar: turunkan **Ayunan** (coba 50–70%) dan naikkan **Redaman** (coba 150–200%), atau matikan fisika. |
+| `start.bat` mengeluh berkas app tidak ada | `dist`-mu lebih lama dari source. Jalankan `refresh-dist.bat`, atau build ulang. |
 | Unduhan build gagal | Jalankan perintah yang sama lagi; unduhan yang selesai dipakai ulang. `--force` / `-Force` memasang ulang bahan build. |
 
 ## Pakai suara dengan bertanggung jawab
@@ -161,11 +196,11 @@ Konversi suara bisa meniru orang sungguhan. Pakai hanya suara RVC yang kamu buat
 
 ## Kredit dan perangkat lunak pihak ketiga
 
-TalkCraft berdiri di atas [llama.cpp](https://github.com/ggml-org/llama.cpp), [Applio / RVC](https://github.com/IAHispano/Applio), [Piper](https://github.com/OHF-Voice/piper1-gpl), [ONNX Runtime](https://onnxruntime.ai/), [uv](https://github.com/astral-sh/uv), dan [PyTorch](https://pytorch.org/) (hanya saat build). Tidak satu pun disimpan di repositori ini; skrip setup yang mengunduhnya. Lihat [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) untuk lisensinya.
+TalkCraft berdiri di atas [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Android), [three.js](https://threejs.org/) dan [three-vrm](https://github.com/pixiv/three-vrm) (avatar), [Applio / RVC](https://github.com/IAHispano/Applio), [Piper](https://github.com/OHF-Voice/piper1-gpl), [ONNX Runtime](https://onnxruntime.ai/), [uv](https://github.com/astral-sh/uv), dan [PyTorch](https://pytorch.org/) (hanya saat build). Pustaka avatar disertakan di `app/web/vendor` supaya avatar jalan offline; sisanya tidak disimpan di repositori ini dan diunduh oleh skrip setup. Lihat [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) untuk lisensinya.
 
 ## Lisensi
 
-Hak cipta © 2026 AdyXSetya(Xyraori). TalkCraft adalah perangkat lunak bebas di bawah **GNU General Public License v3.0 atau lebih baru**; lihat [LICENSE](LICENSE).
+Hak cipta © 2026 AdyXSetya. TalkCraft adalah perangkat lunak bebas di bawah **GNU General Public License v3.0 atau lebih baru**; lihat [LICENSE](LICENSE).
 
 Pilihan ini mengikuti salah satu dependensi: runtime Piper (`piper-tts`) yang dipasang dan dipakai TalkCraft berlisensi GPL-3.0-or-later, begitu juga fonemizer espeak-ng yang tertanam di dalamnya. Model dan suara yang kamu muat *tidak* tercakup lisensi ini.
 

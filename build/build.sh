@@ -206,9 +206,12 @@ done
 say "[6/8] Menyalin file aplikasi..."
 cp "$PKG"/app/*.py "$APP_OUT/"
 cp "$PKG/app/web/realtime_input.html" "$APP_OUT/web/"
+rm -rf "$APP_OUT/web/vrm" "$APP_OUT/web/vendor" "$APP_OUT/web/bg"; cp -r "$PKG/app/web/vrm" "$PKG/app/web/vendor" "$PKG/app/web/bg" "$APP_OUT/web/"   # avatar VRM + three.js lokal
 mkdir -p "$OUT/lang"
 cp "$PKG"/lang/* "$OUT/lang/"                    # en/id bawaan selalu ditimpa; bahasa tambahan pengguna tidak disentuh
 install -m 0755 "$PKG/start.sh" "$OUT/start.sh"
+[ -d "$PKG/assets/icon" ] && { mkdir -p "$OUT/assets"; cp -r "$PKG/assets/icon" "$OUT/assets/"; }
+[ -f "$PKG/buat-shortcut.sh" ] && install -m 0755 "$PKG/buat-shortcut.sh" "$OUT/buat-shortcut.sh" || true
 [ -f "$PKG/VERSION" ] && cp "$PKG/VERSION" "$OUT/VERSION" || true
 
 # config.json: baru -> dari template; sudah ada -> hanya default_model disinkronkan + kunci baru ditambahkan

@@ -29,10 +29,10 @@
     "cpu": false,
     "engine": "auto",
     "rvc_dir": "models/rvc",
-    "provider": "auto",
+    "provider": "cpu",
     "threads": 0,
     "bucket": 50,
-    "warmup": true,
+    "warmup": false,
     "warmup_max_sec": 8,
     "tts_dir": "models/tts"
   }

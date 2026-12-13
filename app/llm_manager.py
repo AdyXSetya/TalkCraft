@@ -121,8 +121,14 @@ class LlmManager:
         return _read_json(self.settings_path).get("llm_model", "")
 
     def _save(self, name):
+        self._save_key("llm_model", name)
+
+    def _save_key(self, key, val):
         d = _read_json(self.settings_path)
-        d["llm_model"] = name
+        if val in (None, "", 0):
+            d.pop(key, None)
+        else:
+            d[key] = val
         tmp = self.settings_path + ".tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as f:
@@ -163,6 +169,7 @@ class LlmManager:
     def args(self, entry):
         c = {**self.c, **{k: v for k, v in entry["meta"].items() if k in
                           ("ctx", "think_budget", "no_think", "kv_quant", "parallel", "extra_args")}}
+        c["ctx"] = self.user_ctx() or c.get("ctx", 16384)      # pilihan pengguna di UI (Setelan) menang atas model.json / config.json
         a = [self.exe, "-m", entry["model"], "--host", "127.0.0.1", "--port", str(self.port),
              "-c", str(c.get("ctx", 16384)), "-np", str(c.get("parallel", 1)), "--jinja"]
         ov = int(self.c.get("ngl_override", 0) or 0)
@@ -260,6 +267,21 @@ class LlmManager:
         _log("folder model ->", self.dir)
         threading.Thread(target=self.start, daemon=True).start()
 
+    def user_ctx(self):
+        try:
+            return int(_read_json(self.settings_path).get("ctx", 0) or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def set_ctx(self, n):
+        """Ukuran konteks dari UI (0 = kembali ke config.json). Disimpan di data/settings.json, model dimuat ulang."""
+        n = int(n or 0)
+        if n and not 1024 <= n <= 1048576:
+            raise ValueError("ctx harus 1024..1048576")
+        self._save_key("ctx", n)
+        _log("ctx ->", n or "bawaan")
+        self.restart()
+
     def restart(self):
         """Mulai ulang model yang sedang aktif (dipakai pengawas macet di UI)."""
         _log("restart diminta")
@@ -322,6 +344,7 @@ class LlmManager:
     def status(self):
         with self.lock:
             return {"state": self.state, "current": self.current, "error": self.error,
+                    "ctx": self.user_ctx() or int(self.c.get("ctx", 16384)), "ctx_user": bool(self.user_ctx()),
                     "elapsed": round(time.time() - self.t_start) if self.state == "loading" else 0}
 
     def shutdown(self):

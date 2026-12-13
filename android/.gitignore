@@ -1,0 +1,8 @@
+.tools/
+.gradle/
+build/
+app/build/
+*.apk
+app/src/main/assets/
+app/src/main/jniLibs/
+app/libs/

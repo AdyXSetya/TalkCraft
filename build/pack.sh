@@ -110,6 +110,7 @@ mkdir -p "$DEST/app/web" "$DEST/lang"
 rm -f "$DEST"/app/*.py "$DEST"/lang/*      # buang sisa lama; hanya kode proyek yang ikut
 cp -f "$PKG"/app/*.py "$DEST/app/"
 cp -f "$PKG/app/web/realtime_input.html" "$DEST/app/web/"
+rm -rf "$DEST/app/web/vrm" "$DEST/app/web/vendor" "$DEST/app/web/bg"; cp -r "$PKG/app/web/vrm" "$PKG/app/web/vendor" "$PKG/app/web/bg" "$DEST/app/web/"   # avatar VRM + three.js lokal
 cp -f "$PKG"/lang/* "$DEST/lang/"
 cp -f "$PKG/start.sh" "$DEST/start.sh"; chmod +x "$DEST/start.sh"
 
@@ -188,7 +189,7 @@ done < <(find "$DEST" -type l 2>/dev/null)
 [ "${#BAD[@]}" -eq 0 ] || die "paket tidak bersih, ada: $(printf '%s; ' "${BAD[@]}")"
 
 MUST=(start.sh config.json app/launcher.py app/server.py app/llm_manager.py app/voice_import.py app/rvc_onnx.py app/platform_util.py
-      app/web/realtime_input.html lang/en.json lang/id.json models/rvc/contentvec.onnx models/rvc/swift.onnx runtime/llama/llama-server)
+      app/web/realtime_input.html app/web/vrm/vrm-avatar.js app/web/vrm/lipsync.js app/web/vendor/three.module.min.js lang/en.json lang/id.json models/rvc/contentvec.onnx models/rvc/swift.onnx runtime/llama/llama-server)
 GONE=()
 for m in "${MUST[@]}"; do [ -e "$DEST/$m" ] || GONE+=("$m"); done
 [ -x "$(py_bin "$DEST/runtime/python")" ] || GONE+=("runtime/python/bin/python3")

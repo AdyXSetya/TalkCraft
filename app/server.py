@@ -21,7 +21,8 @@ import argparse, http.client, json, os, re, shutil, subprocess, sys, tempfile, t
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # Python embeddable tidak menambah folder skrip sendiri
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote, quote
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import platform_util as pu
 from llm_manager import LlmManager
 from voice_import import VoiceImporter
@@ -29,6 +30,12 @@ from voice_import import VoiceImporter
 PROXY_EXACT = {"/props", "/health", "/slots", "/metrics"}
 VOICE_PATHS = {"/speak", "/voice/health", "/voices"}
 MAX_UPLOAD = 600 * 1024 * 1024   # batas satu berkas unggahan (.pth/.index)
+MAX_AVATAR = 500 * 1024 * 1024   # batas satu berkas avatar (.vrm / gambar / gif / video)
+# Aset avatar: kind -> (subfolder di data/avatar, ekstensi yang boleh)
+AV_KINDS = {"model": ("models", {".vrm", ".zip"}),
+            "anim": ("anims", {".vrma", ".bvmd", ".vmd", ".mp3", ".ogg", ".wav", ".m4a"}),
+            "bg": ("backgrounds", {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".mp4", ".webm"})}
+AV_VIDEO = {".mp4", ".webm"}
 SKIP_HEADERS = {"content-length", "transfer-encoding", "connection", "keep-alive"}
 
 
@@ -379,6 +386,7 @@ class Voice:
         t0 = time.time()
         wav = self.tts_bytes(text)
         t_tts = (time.time() - t0) * 1000
+        log(f"/speak TTS selesai {t_tts:.0f} ms, lanjut RVC")
         t1 = time.time()
         if self.mode == "onnx":
             import rvc_onnx
@@ -575,11 +583,156 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+    STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
+                    ".vrm": "model/gltf-binary", ".zip": "application/zip", ".vrma": "model/gltf-binary", ".bvmd": "application/octet-stream", ".vmd": "application/octet-stream", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".glb": "model/gltf-binary", ".txt": "text/plain; charset=utf-8",
+                    ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                    ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif",
+                    ".mp4": "video/mp4", ".webm": "video/webm"}
+
+    def _serve_file(self, fp, ext):
+        """Kirim berkas dialirkan per 1 MB, dengan dukungan Range (video <video loop> di Chromium butuh ini)."""
+        size = os.path.getsize(fp)
+        start, end, code = 0, size - 1, 200
+        m = re.match(r"bytes=(\d*)-(\d*)$", (self.headers.get("Range") or "").strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                if m.group(2):
+                    end = min(end, int(m.group(2)))
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            code = 206
+        try:
+            with open(fp, "rb") as f:
+                self.send_response(code)
+                self.send_header("Content-Type", self.STATIC_TYPES[ext])
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(end - start + 1))
+                if code == 206:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass
+
+    def _within(self, base, parts):
+        """Path di bawah base saja (tanpa ../). Mengembalikan path nyata atau None."""
+        base = os.path.realpath(base)
+        fp = os.path.realpath(os.path.join(base, *parts))
+        try:
+            return fp if os.path.commonpath([base, fp]) == base else None
+        except ValueError:                                   # Windows: beda drive
+            return None
+
+    def _static(self, p):
+        """Berkas bawaan (app/web/vrm, vendor, bg): hanya folder itu, path dikunci agar tidak bisa keluar (../)."""
+        fp = self._within(os.path.join(self.root, "app", "web"), unquote(p).split("/"))
+        ext = os.path.splitext(fp)[1].lower() if fp else ""
+        if not fp or ext not in self.STATIC_TYPES or not os.path.isfile(fp):
+            return self.send_error(404)
+        return self._serve_file(fp, ext)
+
+    # ---------- avatar: model VRM + background (bawaan + milik pengguna di data/avatar) ----------
+    def _av_dir(self, kind):
+        return os.path.join(self.root, "data", "avatar", AV_KINDS[kind][0])
+
+    def _av_list(self):
+        web = os.path.join(self.root, "app", "web")
+        def scan(kind, builtin_dir, builtin_url):
+            exts = AV_KINDS[kind][1]
+            items = []
+            for builtin, d in ((True, os.path.join(web, builtin_dir)), (False, self._av_dir(kind))):
+                try:
+                    names = sorted(os.listdir(d), key=str.lower)
+                except OSError:
+                    continue
+                for n in names:
+                    ext = os.path.splitext(n)[1].lower()
+                    fp = os.path.join(d, n)
+                    if ext not in exts or not os.path.isfile(fp):
+                        continue
+                    url = f"/{builtin_url}/{quote(n)}" if builtin else f"/avatar/file/{AV_KINDS[kind][0]}/{quote(n)}"
+                    items.append({"id": ("b:" if builtin else "u:") + n, "name": os.path.splitext(n)[0], "file": n,
+                                  "url": url, "builtin": builtin, "type": "video" if ext in AV_VIDEO else "image",
+                                  "size_mb": round(os.path.getsize(fp) / 1e6, 1)})
+            return items
+        return {"models": scan("model", "vrm", "vrm"), "backgrounds": scan("bg", "bg", "bg"),
+                "animations": scan("anim", "anim", "anim")}
+
+    def _av_name(self, kind, raw):
+        n = re.sub(r"[^\w.() -]", "_", os.path.basename(unquote(raw).replace("\\", "/")), flags=re.U).strip().lstrip(".")[:120]
+        if os.path.splitext(n)[1].lower() not in AV_KINDS[kind][1]:
+            raise ValueError("jenis berkas tidak didukung: " + (os.path.splitext(n)[1] or "(tanpa ekstensi)"))
+        return n
+
+    def _av_upload(self):
+        """POST /avatar/upload?kind=model|bg&filename=...  (isi berkas mentah; dialirkan ke disk, tidak ke RAM)."""
+        if not self._same_origin():
+            return self._send(403, b"origin ditolak", "text/plain")
+        q = parse_qs(urlparse(self.path).query)
+        kind = (q.get("kind") or [""])[0]
+        n = int(self.headers.get("Content-Length", 0))
+        try:
+            if kind not in AV_KINDS:
+                raise ValueError("kind tidak dikenal")
+            name = self._av_name(kind, (q.get("filename") or [""])[0])
+            if n <= 0 or n > MAX_AVATAR:
+                raise ValueError(f"ukuran berkas tidak valid (maks {MAX_AVATAR // 1048576} MB)")
+        except ValueError as e:
+            return self._json(400, {"error": str(e)})
+        d = self._av_dir(kind)
+        os.makedirs(d, exist_ok=True)
+        dest, tmp = os.path.join(d, name), os.path.join(d, name + ".part")
+        left = n
+        try:
+            with open(tmp, "wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            if left:
+                raise ValueError("unggahan terputus")
+            os.replace(tmp, dest)
+        except (OSError, ValueError) as e:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return self._json(500, {"error": str(e)})
+        return self._json(200, {"ok": True, "id": "u:" + name, "name": name})
+
     def do_GET(self):
         p = self._path()
         if p in ("/", "/index.html"):
             with open(self.html_path, "rb") as f:
                 return self._send(200, f.read(), "text/html; charset=utf-8")
+        if p.startswith(("/vrm/", "/vendor/", "/bg/")):
+            return self._static(p)
+        if p == "/avatar/list":
+            return self._json(200, self._av_list())
+        if p.startswith("/avatar/file/"):
+            parts = unquote(p[len("/avatar/file/"):]).split("/")
+            kind = {v[0]: k for k, v in AV_KINDS.items()}.get(parts[0]) if len(parts) == 2 else None
+            fp = self._within(self._av_dir(kind), parts[1:]) if kind else None
+            ext = os.path.splitext(fp)[1].lower() if fp else ""
+            if not fp or ext not in AV_KINDS[kind][1] or not os.path.isfile(fp):
+                return self.send_error(404)
+            return self._serve_file(fp, ext)
         if p == "/lang":
             st = _read_settings()
             return self._json(200, {"languages": scan_langs(self.root), "current": st.get("lang") or DEFAULT_LANG,
@@ -624,6 +777,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = self._path()
+        if p == "/avatar/upload":
+            return self._av_upload()
         n = int(self.headers.get("Content-Length", 0))
         if n > MAX_UPLOAD:
             return self._send(413, b"berkas terlalu besar", "text/plain")
@@ -657,6 +812,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True, "path": path or "(bawaan)"})
             except ValueError as e:
                 return self._json(400, {"error": str(e)})
+        if p == "/avatar/delete":
+            if not self._same_origin():
+                return self._send(403, b"origin ditolak", "text/plain")
+            try:
+                req = json.loads(body or b"{}")
+                kind = req.get("kind")
+                if kind not in AV_KINDS:
+                    return self._json(400, {"error": "kind tidak dikenal"})
+                fp = self._within(self._av_dir(kind), [self._av_name(kind, str(req.get("name") or ""))])
+                if not fp or not os.path.isfile(fp):
+                    return self._json(404, {"error": "berkas tidak ada"})
+                os.remove(fp)                                # hanya berkas milik pengguna (data/avatar); yang bawaan tidak terjangkau
+                return self._json(200, {"ok": True})
+            except ValueError as e:
+                return self._json(400, {"error": str(e)})
         if p == "/app/pref":
             if not self._same_origin():
                 return self._send(403, b"origin ditolak", "text/plain")
@@ -672,6 +842,14 @@ class Handler(BaseHTTPRequestHandler):
                 save_setting(key, val)
                 return self._json(200, {"ok": True})
             except ValueError as e:
+                return self._json(400, {"error": str(e)})
+        if p == "/llm/ctx":
+            if not self._same_origin():
+                return self._send(403, b"origin ditolak", "text/plain")
+            try:
+                self.llm.set_ctx(json.loads(body or b"{}").get("ctx", 0))
+                return self._json(200, self.llm.status())
+            except (ValueError, TypeError) as e:
                 return self._json(400, {"error": str(e)})
         if p == "/llm/restart":
             if not self._same_origin():
@@ -763,7 +941,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, b"teks kosong", "text/plain")
             pitch = req.get("pitch")
             pitch = int(pitch) if isinstance(pitch, (int, float)) or (isinstance(pitch, str) and pitch.lstrip("-").isdigit()) else None
+            log(f"/speak mulai: {len(text)} huruf")
             wav, t_tts, t_rvc = v.synth(text, req.get("voice"), pitch)
+            log(f"/speak selesai: TTS {t_tts:.0f} ms, RVC {t_rvc:.0f} ms")
             self._send(200, wav, "audio/wav", {"X-Tts-Ms": f"{t_tts:.0f}", "X-Rvc-Ms": f"{t_rvc:.0f}",
                                                "Access-Control-Expose-Headers": "X-Tts-Ms, X-Rvc-Ms"})
         except (BrokenPipeError, ConnectionResetError):

@@ -16,7 +16,11 @@ try:
     from ctypes import wintypes
 except (ImportError, ValueError):   # Linux: tidak dipakai
     wintypes = None
-import platform_util as pu
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python embed ber-._pth tidak selalu menambah folder skrip
+try:
+    import platform_util as pu
+except ImportError as e:
+    sys.exit(f"File aplikasi tidak lengkap ({e}). Salin ulang folder app dari proyek ke dist\\TalkCraft\\app (refresh-dist.bat) atau jalankan build.ps1.")
 
 APP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP)
